@@ -701,9 +701,20 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
  function flush(){
   const task=pending;pending=null;task?.()
  }
+ // Surface height and cat scale both depend on depth. Solve for the seated
+ // paws with the crown directly under the fingertips, including the lens cap.
+ function petSpot(){
+  let y=505;
+  for(let i=0;i<16;i++){
+   const n=sizeAt(y);
+   y=Math.max(floorAt(960),378+.783*n-Math.max(0,90-n)*.037-Math.max(0,n-180)*.012)
+  }
+  const n=sizeAt(y);
+  return {x:991-.18*n+Math.max(0,110-n)*.15-Math.max(0,67-n)*.09,y}
+ }
  function greeting(){
   if(!owner?.begin())return false;
-  const y=clip(461+(sizeAt(461)-147)*.72,425,531),x=985-(sizeAt(y)-147)*.15;
+  const {x,y}=petSpot();
   p.pose='sit';
   down(x,()=>{
    travel(x,y,Math.abs(cat.x-x)>265?'run':'walk');
@@ -717,11 +728,10 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
       if(!owner.meeting)return;
       if(!owner.kneeling){wait(.12);add(cuddle);return}
       let purred=false;
-      timed('greetOwner',6.7,t=>{
-       owner.stroke(t);
-       const lean=clip(Math.min(t/.23,(1-t)/.18));
-       sample('watch',Math.round(1+lean*(4.5-.7*Math.cos(t*22))));
-       if(t>.23&&!purred){purred=true;api.clipSound?.('m15')}
+      timed('greetOwner',owner.duration,t=>{
+       const response=owner.stroke(t);
+       sample('watch',response<0?-response:3);
+       if(owner.hand>=15&&!purred){purred=true;api.clipSound?.('m15')}
       },()=>{owner.finish();ready=time+2.8})
      })
     })
@@ -1071,19 +1081,19 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   const n=size()*scale,cx=cat.x*scale,cy=cat.y*vertical;
   const dist=Math.min(w*.17,Math.max(0,w/2-n*.54)),near=cat.stance==='front'||v.mode==='close';
   const margin=Math.min(w*.49,n*(cat.frame==='run'?.54:.424)+8);
-  const follow=guiding||shelter||v.mode!=='fixed'||cx-left<margin-1||cx-left>w-margin+1;
+  const follow=owner?.meeting||guiding||shelter||v.mode!=='fixed'||cx-left<margin-1||cx-left>w-margin+1;
   if(!editing()&&!v.pinch&&follow){
    let goal=near?cx-w*.5:clip(left,cx-w*.5-dist,cx-w*.5+dist);
    if(guiding||shelter||cat.on&&!flight||visit||meal)goal=cx-w*.5;
    const together=owner?.meeting&&!flight&&Math.abs(cat.x-985)<150;
-   if(together)goal=cx-w*.5+Math.min(w*.235,78*scale);
+   if(together)goal=cx-w*.5+Math.min(w*.245,87*scale);
    if(owner?.seated&&!owner.meeting&&v.mode==='follow'&&w<h*.66&&!flight&&!meal&&!shelter&&Math.abs(cat.x-1150)<155)
     goal=(cat.x+1150)*.5*scale-w*.5;
    if(meal)goal+=cat.side*Math.min(n*.036,Math.max(0,w/2-n*.47));
    if(!flight&&trackingToy&&toy&&['bat','run','walk'].includes(cat.frame)&&Math.abs(toy.x-cat.x)*scale<w*.6)
     goal=clip(goal,toy.x*scale-w+27,toy.x*scale-27);
    const f=first?1:1-Math.exp(-dt*(near?7:12));
-   const pad=together?Math.min(margin,w*.265):margin;
+   const pad=together?Math.min(margin,w*.255):margin;
    left=clip(Math.abs(left-goal)<.16?goal:lerp(left,goal,f),cx-w+pad,cx-pad)
   }
   if(!editing()&&!v.pinch){
@@ -1178,6 +1188,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
  }
  table();
  const buffer=document.createElement('canvas'),ink=buffer.getContext('2d');
+ const touched=document.createElement('canvas'),touchedInk=touched.getContext('2d');
  const shade=document.createElement('canvas'),sctx=shade.getContext('2d');
  shade.width=shade.height=112;
  let previousStamp='';
@@ -1216,12 +1227,14 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   const movie=k==='movie',poster=movie&&idx<0,large=k==='jump'||k==='run';
   const strip=strips[k],single=movie||!!strip,key=strip?.[idx],record=strip&&media.frames[key];
   if(strip&&lastLink!==key){media.paint(linkCtx,key);lastLink=key}
-  const src=strip?linkCtx.canvas:movie?(poster?frames.get(home()[poses[-idx-1]]):p.ctx.canvas):art[k];
-  const tile=src.width/(single?1:4),flip=!single&&d>0;
+  const blink=k==='watch'&&owner?.response>=0;
+  if(blink)idx=owner.response;
+  const src=blink?owner.blink:strip?linkCtx.canvas:movie?(poster?frames.get(home()[poses[-idx-1]]):p.ctx.canvas):art[k];
+  const tile=src.width/(single?1:4),flip=!blink&&!single&&d>0;
   const n=size()*(large?16/13:1),base=large?.8333:single?.88:.885;
-  const [top,end,...feet]=window.pawContact[k]?.[idx]||[manual?.visible??(record?record[6]/media.width:.14),.88];
+  const [top,end,...feet]=window.pawContact[k]?.[blink?3:idx]||[manual?.visible??(record?record[6]/media.width:.14),.88];
   const ground=y+lift,footLift=Math.max(0,(base-end)*n);
-  exposed(src,single?0:idx%4,single?0:Math.floor(idx/4),tile,flip,x,ground,n,base,[k,idx,frameId].join(':'));
+  exposed(src,single?0:idx%4,single?0:Math.floor(idx/4),tile,flip,x,ground,n,base,[k,idx,frameId,blink].join(':'));
   // Clip both the coat and contact shadows behind the actual front rail.
   // The tabletop and nearer legs are composited in front below.
   if(shelter){
@@ -1274,7 +1287,14 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
     else{receiver(origin,surface(origin),1-mix);receiver(dest,surface(dest),mix)}
    }else receiver(on,ground,1)
   }
-  ctx.drawImage(buffer,x-n/2,y-base*n,n,n);
+  if(owner?.hand>=10){
+   // Leave the pickup texture intact if the player drags Mumu mid-stroke.
+   const w=buffer.width;
+   if(touched.width!==w)touched.width=touched.height=w;
+   touchedInk.clearRect(0,0,w,w);touchedInk.drawImage(buffer,0,0);
+   owner.maskHand(touchedInk,x,y,n,base,w);
+   ctx.drawImage(touched,x-n/2,y-base*n,n,n)
+  }else ctx.drawImage(buffer,x-n/2,y-base*n,n,n);
   if(shelter){
    ctx.restore();
    if(shelter.key==='underTable'&&y<=440){
@@ -1407,7 +1427,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   // action canvas. Only the moving foreground needs the UHD backing store.
   const paintPhoto=hd&&!lightCycle&&!breeze?.visible;
   const cycle=pref.motion&&trayInView()&&(scooping||care?.get().flies)?Math.floor(lifeClock/50):0;
-  const key=[shelter?.key,shelter?.shade,left,top,l.bw,l.bh,cw,ch,paintPhoto,sky.key,cycle,visit?.inside,meal?.level?.toFixed(2),meal?.opacity?.toFixed(2),cat.frame,cat.idx,cat.x,cat.y,cat.side,cat.lift,c.light,c.shadow,c.scale,carry,frameId,toy?.x,toy?.y,toy?.z,toy?.angle,toy?.key].join(',');
+  const key=[owner?.hand,owner?.response,shelter?.key,shelter?.shade,left,top,l.bw,l.bh,cw,ch,paintPhoto,sky.key,cycle,visit?.inside,meal?.level?.toFixed(2),meal?.opacity?.toFixed(2),cat.frame,cat.idx,cat.x,cat.y,cat.side,cat.lift,c.light,c.shadow,c.scale,carry,frameId,toy?.x,toy?.y,toy?.z,toy?.angle,toy?.key].join(',');
   if(!redraw&&previous===key)return;
   previous=key;
   if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
@@ -1453,6 +1473,10 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   if(owner?.asleep&&cat.on==='bed'&&!flight)cat.x=perchX('bed',cat.x);
   tick(held?0:delta,now,held);
   if(p.drag&&!redraw)return;
+  if(owner?.hand>=0){
+   // A rotation or pinch can change the maximum rendered cat size.
+   const spot=petSpot();cat.floor=cat.y=spot.y;cat.x=spot.x
+  }
   if(meal)positionCan();
   camera(held?0:delta,redraw);updateDoor();
   breeze?.update(l,now,pref.motion&&!editing());
