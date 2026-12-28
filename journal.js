@@ -23,7 +23,7 @@ window.MumuBook=(()=>{
  const img=k=>'<img alt="" src="'+thumb(k)+'">';
  // Crop a small part of the current scene once per discovery, at native aspect.
  // Reuse the actual light masks and pose; JPEG encoding happens off the drawing path.
- function photo({bg,sky,canvas,l,p}){
+ function photo({bg,sky,canvas,l,p,owner}){
   if(!l.w||!l.h||!p.photoSize||!canvas.width)return;
   const width=Math.min(l.w,l.h*1.4,p.photoSize*1.83),height=width/1.4;
   const x=clamp(p.x-width/2,0,l.w-width),y=clamp(p.y-p.photoSize*.36-height/2,0,l.h-height);
@@ -34,7 +34,7 @@ window.MumuBook=(()=>{
    const iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height;
    c.globalCompositeOperation=mode;c.drawImage(im,a*iw,b*ih,w*iw,h*ih,0,0,420,300)
   }
-  part(bg);
+  part(bg);owner?.snapshot(c,a,b,w,h);
   if(sky.night||sky.dusk){
    if(sky.layers){part(sky.layers[0].canvas,'multiply');part(sky.layers[1].canvas,'screen')}
   }

@@ -272,7 +272,14 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
  }
  const inShot=x=>Math.abs(x-wx(l.w/2))<l.w/sx()*.31;
  const nearest=()=>bedroom()?'bed':cat.x<601?'sill':cat.x<1210?'sofa':'table';
+ // Keep the cushion beside her and the foot of the quilt free for Mumu.
+ function perchX(place,x){
+  if(place==='bed'&&owner?.asleep)return clip(x,2660,2698);
+  if(owner&&place==='sofa')return clip(x,940,1005);
+  return x
+ }
  function leap(place,x,style='',landing){
+  x=perchX(place,x);
   const target=scene[place],d=Math.sign(x-cat.x)||cat.side;
   side(d);
   add(()=>{
@@ -317,7 +324,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   }
   down(dest.x,()=>{
    const dir=k==='sill'?-1:cat.x<dest.x?1:-1;
-   const land=dest.x-dir*(k==='sill'?0:24);
+   const land=perchX(k,dest.x-dir*(k==='sill'?0:24));
    const distance=(land-cat.x)*dir;
    // Use a short spring from nearby or a longer running approach. When
    // the cat is already at the edge, let it jump without backing up.
@@ -408,6 +415,18 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
  const lightCycle=window.MumuDaylight?.create({bg:$('#bgPhoto'),canvas,actor:p.el,pref,save:api.preferences,
   showClock:()=>peekAt('clock',11000)});
  const sky=lightCycle||{key:0,night:0,dusk:0};
+ const owner=window.MumuOwner?.create({pref,view:$('#view'),notice:api.notice,
+  find:()=>{sky.open?.(false);if(owner.meeting)endPeek();else peekAt('owner',17000)},
+  invite:()=>{
+   sky.open?.(false);
+   endPeek();
+   if(p.drag||meal||visit||armed||api.state().focusEnd||editing()||p.pose==='sleep'){
+    api.notice('沐沐正在忙，等牠有空再一起玩吧。');return
+   }
+   api.pose(p,'greetOwner')
+  }
+ });
+ if(owner)$('#ownerRow').hidden=false;
  let focus='tray';
  let visit=null,meal=null,scooping=null,peekUntil=0,peekMix=0,peekFrom=null,lifeClock=0;
  const backToCat=$('#backToCat');
@@ -421,7 +440,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   if(focus!==target){peekMix=0;focus=target}
   if(!peekMix)peekFrom={x:(l.left+l.w/2)/sx(),y:(l.top+l.h/2)/sy()};
   peekUntil=Date.now()+duration;
-  document.body.classList.toggle('wallView',target==='clock');
+  document.body.classList.toggle('wallView',target==='clock'||target==='owner');
   if(backToCat)backToCat.hidden=false
  }
  function showTray(clean=false){
@@ -682,10 +701,40 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
  function flush(){
   const task=pending;pending=null;task?.()
  }
+ function greeting(){
+  if(!owner?.begin())return false;
+  const y=clip(461+(sizeAt(461)-147)*.72,425,531),x=985-(sizeAt(y)-147)*.15;
+  p.pose='sit';
+  down(x,()=>{
+   travel(x,y,Math.abs(cat.x-x)>265?'run':'walk');
+   add(()=>{
+    orient('angle',1);
+    add(()=>{
+     const i=cat.frame==='listen'?cat.idx:5;
+     seq('listen',i,11,Math.max(.12,Math.abs(11-i)*.075));
+     seq('sitAngle',0,14,1.12);
+     add(function cuddle(){
+      if(!owner.meeting)return;
+      if(!owner.kneeling){wait(.12);add(cuddle);return}
+      let purred=false;
+      timed('greetOwner',6.7,t=>{
+       owner.stroke(t);
+       const lean=clip(Math.min(t/.23,(1-t)/.18));
+       sample('watch',Math.round(1+lean*(4.5-.7*Math.cos(t*22))));
+       if(t>.23&&!purred){purred=true;api.clipSound?.('m15')}
+      },()=>{owner.finish();ready=time+2.8})
+     })
+    })
+   })
+  });
+  return true
+ }
  function plan(){
   trackingToy=false;
   const kind=care?.due();
   if(kind){visitTray(kind);return}
+  if(owner?.ready&&!bedroom()&&!guiding&&!meal&&!visit&&!p.drag&&
+     (v.mode!=='fixed'||inShot(1055))&&(!toy||toy.done)&&greeting())return;
   if(cat.on){
    if((cat.on==='sofa'||cat.on==='table')&&time>=nextCross&&v.mode!=='fixed'&&Math.random()<.38){
     nextCross=time+58;perch(cat.on==='sofa'?'table':'sofa');return
@@ -727,6 +776,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
  }
  let firstTrip=true;
  function command(name,way){
+  if(name!=='greetOwner'&&owner?.meeting)owner.finish();
   if(peekMix||peekUntil)endPeek();
   if(shelter){
    if(!pref.motion){clearDen();act=null;queue=[];pending=null}
@@ -797,7 +847,8 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
    }
    return
   }
-  if(dens[name])hideIn(name);
+  if(name==='greetOwner'){if(!greeting()){p.pose='sit';angle(cat.side,true)}}
+  else if(dens[name])hideIn(name);
   else if(name==='comeOut')look(2.5);
   else if(name==='bound'){if(cat.on)down(null,()=>sniff());else perch(nearest())}
   else if(name==='softDown'||name==='farDown')jumpDown(name==='softDown'?'soft':'long');
@@ -837,7 +888,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
     return
    }
   }
-  if(auto&&(!pref.roam||api.state().focusEnd)&&!pending&&!act?.join&&act?.name!=='jump'){queue=[];act=null;auto=false;guiding='';trackingToy=false;if(!idleRate[cat.frame])angle(cat.side,false,.45)}
+  if(auto&&(!pref.roam||api.state().focusEnd)&&!pending&&!act?.join&&act?.name!=='jump'){owner?.finish();queue=[];act=null;auto=false;guiding='';trackingToy=false;if(!idleRate[cat.frame])angle(cat.side,false,.45)}
   if(act){
    const a=act,u=clip((time-a.start)/a.seconds);a.step(u);
    if(u===1){act=null;a.end?.();flush()}
@@ -990,6 +1041,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   if(swipe)return;
   if(sky.clockSpot&&Math.hypot(x-sky.clockSpot.x,y-sky.clockSpot.y)<sky.clockSpot.w*.5){sky.open(true);return}
   if(inTray(x,y)){care?.open();return}
+  if(owner?.touch(x,y))return;
   if(x>1940&&x<2210&&y<373){openDoor();return}
   const den=denAt(x,y);
   if(den){api.pose(p,shelter?.key===den?'comeOut':den);return}
@@ -1006,8 +1058,8 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
    cat.x=clip(home().worldX??wx(w*(home().x??.5)),121,span-121);
    const y=home().worldY??(home().y==null?478:wy(h*home().y));
    const k=home().surface||spot(cat.x,y);
-   if(k&&scene[k]&&Math.abs(scene[k].x-cat.x)<(k==='bed'?267:170)){
-    cat.on=k;cat.x=clip(cat.x,scene[k].lo,scene[k].hi);cat.y=scene[k].y;cat.floor=scene[k].floor
+   if(k&&scene[k]&&Math.abs(scene[k].x-cat.x)<(k==='bed'?330:170)){
+    cat.on=k;cat.x=perchX(k,clip(cat.x,scene[k].lo,scene[k].hi));cat.y=scene[k].y;cat.floor=scene[k].floor
    }else cat.floor=cat.y=clip(y,floorAt(cat.x),555)
   }
   let left=l.left,up=l.top;
@@ -1023,11 +1075,16 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   if(!editing()&&!v.pinch&&follow){
    let goal=near?cx-w*.5:clip(left,cx-w*.5-dist,cx-w*.5+dist);
    if(guiding||shelter||cat.on&&!flight||visit||meal)goal=cx-w*.5;
+   const together=owner?.meeting&&!flight&&Math.abs(cat.x-985)<150;
+   if(together)goal=cx-w*.5+Math.min(w*.235,78*scale);
+   if(owner?.seated&&!owner.meeting&&v.mode==='follow'&&w<h*.66&&!flight&&!meal&&!shelter&&Math.abs(cat.x-1150)<155)
+    goal=(cat.x+1150)*.5*scale-w*.5;
    if(meal)goal+=cat.side*Math.min(n*.036,Math.max(0,w/2-n*.47));
    if(!flight&&trackingToy&&toy&&['bat','run','walk'].includes(cat.frame)&&Math.abs(toy.x-cat.x)*scale<w*.6)
     goal=clip(goal,toy.x*scale-w+27,toy.x*scale-27);
    const f=first?1:1-Math.exp(-dt*(near?7:12));
-   left=clip(Math.abs(left-goal)<.16?goal:lerp(left,goal,f),cx-w+margin,cx-margin)
+   const pad=together?Math.min(margin,w*.265):margin;
+   left=clip(Math.abs(left-goal)<.16?goal:lerp(left,goal,f),cx-w+pad,cx-pad)
   }
   if(!editing()&&!v.pinch){
    const low=Math.min(bottom-6,Math.max(top+size()*vertical*.78,bottom*.76));
@@ -1042,6 +1099,9 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
       Math.abs(sky.clockSpot.x*scale-left-w*.5)<w*.53&&!meal&&!visit&&!flight&&!cat.on&&cat.stance!=='front'){
     target=Math.max(cy-bottom+24,Math.min(target,vertical*43))
    }
+   if(owner?.meeting&&!flight&&Math.abs(cat.x-985)<170)target=Math.max(cy-bottom+20,vertical*155-top);
+   if(!owner?.meeting&&owner?.seated&&v.mode==='follow'&&Math.abs(cat.x-1150)<155&&!flight&&!meal&&!shelter)
+    target=Math.max(cy-bottom+9,0);
    if(first)up=target;
    else up=Math.abs(up-target)<.12?target:lerp(up,target,1-Math.exp(-dt*7));
    up=clip(up,cy-bottom+2,cy-Math.min(limit-20,bottom-6))
@@ -1052,8 +1112,8 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   }
   if(peekFrom&&peekMix){
    const f=smooth(peekMix);
-   const clock=focus==='clock',target=clock?sky.clockSpot:tray;
-   const aim=clock?Math.max(top*.9+target.w*vertical*.45,Math.min(.34*h,top+(bottom-top)*.27)):top+(bottom-top)*.59;
+   const clock=focus==='clock',target=clock?sky.clockSpot:focus==='owner'?owner.target:tray;
+   const aim=clock?Math.max(top*.9+target.w*vertical*.45,Math.min(.34*h,top+(bottom-top)*.27)):focus==='owner'?h*.45:top+(bottom-top)*.59;
    left=lerp(peekFrom.x*scale-w/2,clip(target.x*scale-w/2,0,l.mx),f);
    up=lerp(peekFrom.y*vertical-h/2,clip(target.y*vertical-aim,0,l.my),f)
   }
@@ -1387,11 +1447,18 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   if(!redraw&&p.cue===cue&&held&&!manual){lastPaint=now;return}
   const delta=clip((now-lastPaint)/1000,0,.085);lastPaint=now;
   if(!held)frameTray(delta);
+  const inVisit=owner?.meeting;
+  owner?.update(held||peekUntil&&focus!=='owner'?0:delta,lifeClock);
+  if(inVisit&&!owner.meeting&&cue===p.cue)api.pose(p,'sit');
+  if(owner?.asleep&&cat.on==='bed'&&!flight)cat.x=perchX('bed',cat.x);
   tick(held?0:delta,now,held);
   if(p.drag&&!redraw)return;
   if(meal)positionCan();
   camera(held?0:delta,redraw);updateDoor();
   breeze?.update(l,now,pref.motion&&!editing());
+  owner?.sync(l);
+  p.el.classList.toggle('withOwner',!!owner?.meeting);
+  door.classList.toggle('readerNearby',!!owner?.seated&&Math.abs(1150*sx()-l.left-l.w*.5)<l.w*.6);
   lightCycle?.sync(l);
   const hiding=shelter?.phase==='hide'?shelter.key:'';
   if(hiding!==p.el.dataset.hide){
@@ -1429,8 +1496,9 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
    moments.clear()
   }
  }
- function capture(){return window.MumuBook?.photo({bg:frames.get(getRoom().bg),sky,canvas,l,p})}
+ function capture(){return window.MumuBook?.photo({bg:frames.get(getRoom().bg),sky,canvas,l,p,owner})}
  function lift(){
+  owner?.finish();
   if(p.cue?.comfort)delete p.cue.comfort;
   guiding='';trackingToy=false;releaseView();endHabit();dropPending=false;
   clearDen();draw(true,true);
@@ -1446,13 +1514,14 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
  function drop(){
   clearDen();dropPending=!editing();
   const x=clip(wx(p.x),121,span-121),y=wy(p.y),k=spot(x,y),s=scene[k];
-  cat.on=k||'';cat.x=s?clip(x,s.lo,s.hi):x;
+  cat.on=k||'';cat.x=s?perchX(k,clip(x,s.lo,s.hi)):x;
   cat.floor=s?s.floor:clip(y,floorAt(x),front());cat.y=s?s.y:cat.floor;cat.lift=0;
   if(links)sample('landSeat',links.seat.length-1);else sample('come');home().surface=cat.on;
   p.x=cat.x*sx()-l.left;p.y=cat.y*sy()-l.top;api.place(p)
  }
  function edit(on,save){
   if(on){
+   owner?.finish();
    if(p.cue?.comfort)delete p.cue.comfort;
    clearDen();guiding='';trackingToy=false;releaseView();endHabit();
    arm('');if(act?.name==='jump')act.end();

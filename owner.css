@@ -1,0 +1,15 @@
+#homeOwner{position:absolute;left:0;top:0;pointer-events:none;transform-origin:0 0;z-index:0;max-width:none;max-height:none}
+#homeOwner[hidden],.withOwner .tag{display:none!important}
+.real #lightPanel{max-height:calc(100dvh - 107px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
+#ownerRow{border-top:1px solid #d8d9ca;padding:9px 0 6px}
+#ownerRow>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#ownerRow strong{font-size:.96rem}
+#ownerRow small{font-size:.77rem;color:#57675b;font-variant-numeric:tabular-nums}
+#ownerRow span{margin-left:6px;font-size:.84rem;color:#57675b}
+#ownerRow .ownerButtons{margin-top:9px}
+.real #ownerRow button{flex:1;border-radius:14px;background:#e7ecdf;color:var(--green)}
+.real #ownerRow #ownerAction{background:var(--green);color:white}
+
+@media(max-aspect-ratio: 4/5){
+ #home #roomDoor.readerNearby[data-to=bedroom]{left:max(var(--gutter),env(safe-area-inset-left));right:auto;--row:108px}
+}

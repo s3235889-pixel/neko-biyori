@@ -214,7 +214,9 @@ function syncLens(){
 function initLens(){
  const pref=api.prefs;
  viewState.mode=Object.hasOwn(modes,pref.camera)?pref.camera:pref.follow===false?'fixed':'follow';
- viewState.z=viewState.target=clamp(+pref.zoom||presets[viewState.mode],.75,1.8);
+ // At phone aspect ratios leave room between the toolbar and the seated reader.
+ const initial=viewState.mode==='follow'&&matchMedia('(max-aspect-ratio: 3/5)').matches ? .89 : presets[viewState.mode];
+ viewState.z=viewState.target=clamp(+pref.zoom||initial,.75,1.8);
  pref.follow=viewState.mode!=='fixed';syncLens()
 }
 function saveLens(){
