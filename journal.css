@@ -1,0 +1,127 @@
+/* The journal sits opposite the room switch and never covers the throw bar. */
+#journalButton{
+ --row:74px;--extra:0px;
+ position:absolute;z-index:11;left:max(var(--gutter),env(safe-area-inset-left));
+ top:calc(var(--gutter) + env(safe-area-inset-top) + var(--row) + var(--extra));
+ height:44px;border-radius:30px;display:flex;gap:7px;padding:0 9px 0 14px;
+ font-size:.94rem;font-weight:650;white-space:nowrap
+}
+#journalButton svg{width:22px;height:22px}
+#journalButton b{font:700 .88rem/1.8 system-ui,sans-serif;letter-spacing:.05em;min-width:38px;padding:0 6px;border-radius:16px;background:#f6dc99;color:#553d19}
+#journalButton.jFull b{background:#bee3c3;color:#174f38}
+#roomDoor[data-to=lounge]~#journalButton{right:max(var(--gutter),env(safe-area-inset-right));left:auto}
+.setupOpen #journalButton,.arranging #journalButton,.wallView #journalButton,#home:has(:is(#lightPanel,#lensPanel,#backToCat,#throwBar):not([hidden])) #journalButton{display:none}
+@media(max-width:760px),(max-aspect-ratio:4/5),(max-height:520px){#journalButton{--row:55px;padding-left:11px;gap:5px}}
+@media(max-width:610px){
+ #home:has(:is(#audioPrompt,#countdown):not([hidden])) :is(#roomDoor,#journalButton){--extra:54px}
+}
+@media(max-width:760px),(max-aspect-ratio:4/5){
+ #home #notice{top:auto;bottom:calc(var(--base) + 151px);text-align:center;width:max-content}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #home:has(#audioPrompt:not([hidden])) #journalButton{--extra:51px}
+ #home #notice{top:auto;bottom:calc(var(--base) + 88px)}
+}
+#journal{
+ --leaf:#2e5747;--shade:#53695a;--pale:#e7ede2;--amber:#995319;
+ color:var(--deep);background:#fcfbf7;
+ width:min(94vw,480px);height:fit-content;max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+ border:0;border-radius:25px;box-shadow:0 16px 70px #10251852;
+ padding:0 20px 21px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;text-align:left;
+ font-weight:500;line-height:1.45;letter-spacing:.01em;font-variant-numeric:tabular-nums;touch-action:pan-y
+}
+#journal::backdrop{background:#13291f70;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#journal button,.toyCabinet{font-weight:650;line-height:1.35;transition:transform .12s;touch-action:manipulation}
+#journal button:disabled{cursor:default;opacity:1}
+#journal button:active:not(:disabled){filter:brightness(.94)}
+#journal button:focus-visible{outline:3px solid #509379;outline-offset:0}
+#journal svg:not(.pawplay svg){width:21px;height:21px;flex:none}
+#journal :is(.jHead,.jLine,.jWish,.jTabs,.jCheck,.jRoute span,.jShelf span,.jBadges span){display:flex;align-items:center}
+.jHead{justify-content:space-between;position:sticky;top:0;z-index:4;padding:8px 0 6px;background:#fcfbf7}
+.jHead h2{font-size:1.3rem;letter-spacing:.03em}
+.jHead button{width:42px;height:42px;border-radius:50%;margin-right:-7px}
+.jHead button:hover{background:#e9ede6}
+.jTabs{padding:4px;gap:3px;background:#e9eee6;border-radius:15px;position:sticky;top:55px;z-index:3;box-shadow:0 0 0 5px #fcfbf7;margin-bottom:15px}
+.jTabs button{font-size:.96rem;flex:1 1 0;white-space:nowrap;min-height:39px;letter-spacing:.03em;border-radius:12px;color:var(--leaf)}
+.jTabs [aria-pressed=true],.jAction{color:#fff;background:var(--leaf)}
+.jCover{min-height:119px;display:flex;align-items:center;border-radius:19px;padding:15px 10px 15px 18px;position:relative;overflow:hidden;
+ background:radial-gradient(circle at 86% 70%,#f6ce77 0 25%,transparent 25.5%),linear-gradient(112deg,#fce5ae,#ffefc6 74%);color:#51381c;isolation:isolate}
+.jSummary{width:60%;position:relative;z-index:1;line-height:1.4}
+.jCover img{position:absolute;bottom:-8px;right:2%;height:113%;width:39%;object-fit:contain;object-position:bottom;filter:drop-shadow(1px 5px 3px #693e1d22)}
+.jSummary strong{display:block;font-size:1.08rem;letter-spacing:.035em}
+.jSummary span,.jSummary small{display:block;font-size:.875rem;font-weight:550}
+.jSummary span{margin-top:2px}
+.jTrack{height:6px;background:#b486462e;border-radius:10px;margin:9px 0 6px}
+.jTrack i{display:block;height:100%;border-radius:inherit;background:#a16121}
+.jLine{margin:19px 0 9px;justify-content:space-between;gap:4px}
+.jLine h3{font-size:1.09rem;font-weight:720;letter-spacing:.02em}
+.jLine h4{margin:0;font-size:1rem;font-weight:680}
+.jLine span{color:var(--shade);font-size:.875rem}
+.jLine:first-child{margin-top:3px}
+.jList{display:grid;gap:7px}
+.jWish{border:1px solid #dfe6da;border-radius:16px;padding:5px 11px 5px 9px;min-height:57px;gap:10px;background:white;text-align:left}
+.jWish img{width:45px;height:45px;object-fit:contain}
+.jWish>span{flex:1;font-size:1rem}
+.jWish>b{font-size:.875rem;letter-spacing:.01em;display:inline-flex;min-height:33px;padding:5px 12px;align-items:center;color:var(--leaf);background:#e7efe2;border-radius:99px;white-space:nowrap}
+.jWish:disabled{background:#f2f5ee;border-color:transparent}
+.jCheck{background:#407252;color:white;border-radius:99px;font-style:normal;justify-content:center;height:25px;width:25px}
+#journal .jCheck svg{width:18px;height:18px;stroke-width:2.7}
+.jMuted,.jIntro,#journal details p{font-size:.875rem;color:var(--shade);margin:9px 0 0;line-height:1.55}
+#journal details{margin-top:12px;border-top:1px solid #e1e6db}
+#journal summary{font-size:.91rem;font-weight:650;padding:13px 4px 2px;cursor:pointer;color:var(--leaf)}
+.jRoute,.jPhotos,.jShelf,.jBadges{display:grid;gap:9px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.jRoute button,.jPhotos button,.jShelf button{flex-direction:column;gap:6px;font-size:.9rem;justify-content:flex-start}
+.jRoute span{background:#ebefea;border-radius:14px;position:relative;justify-content:center;width:100%;height:62px}
+.jRoute span img{width:90%;height:55px;object-fit:contain;filter:drop-shadow(0 2px 1px #29170212)}
+.jRoute .jCheck{position:absolute;top:-5px;right:-4px;width:21px;height:21px;box-shadow:0 0 0 2px white}
+.jPhotos,.jShelf{grid-template-columns:repeat(3,minmax(0,1fr));gap:13px 9px}
+.jPhotos button{font-size:.875rem;word-break:keep-all}
+.jPhotos span,.jDetail>img{width:100%;position:relative;border-radius:11px;overflow:hidden;background:#eee9de;aspect-ratio:1.4}
+.jPhotos img,.jDetail>img{display:block;width:100%;object-fit:cover}
+.jPhotos img{height:100%}
+#journal .jPoster{object-fit:contain;padding:6px}
+.jEmpty img{opacity:.43;filter:grayscale(.78)}
+.jEmpty svg{position:absolute;right:5px;bottom:5px;padding:3px;background:#ffffffdf;border-radius:7px;color:#3e5649}
+.jAction,.toyCabinet{width:100%;border-radius:16px;min-height:46px;margin-top:16px}
+.jBack{min-height:42px;color:var(--leaf);margin:-6px 0 6px;justify-content:flex-start}
+.jDetail .jPoster{max-height:200px}
+.jShelf{margin-top:13px}
+.jShelf button{background:#f4eee1;padding:8px 2px 12px;border-radius:16px;gap:4px}
+.jShelf img{width:90%;max-height:89px;object-fit:contain;filter:drop-shadow(1px 6px 3px #36220a26)}
+.jShelf span{gap:3px;justify-content:center;color:var(--leaf);font-size:.875rem}
+#journal .jShelf svg{width:15px;height:15px}
+.jShelf strong{font-weight:670}
+.jShelf .jLocked{background:#efeee8;color:#5a5d4f}
+.jLocked img{filter:saturate(.72);opacity:.74}
+.toyCabinet{color:#28513c;background:#ffe9b8;margin:0 0 10px}
+.jBadges{grid-template-columns:1fr 1fr}
+.jBadges span{gap:6px;justify-content:center;font-size:.875rem;color:var(--shade);border-radius:14px;padding:11px 0;background:#f0f1eb}
+.jBadges .earned{color:#90551c;background:#ffedbc}
+.jBadges .earned svg{fill:#f8c765}
+.toySet:has(button:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))}
+.toySet:has(button:nth-child(5)) img{max-width:100%;object-fit:contain}
+@media(max-width:410px){
+ #journal{padding:0 14px 18px}
+ .jWish{gap:6px;padding:4px 9px 4px 5px}
+ .jWish>b{padding:5px 9px}
+ .jRoute,.jShelf,.jPhotos{column-gap:6px}
+ .jSummary{width:68%}
+ .jSummary strong{font-size:1rem}
+ .jCover{padding-left:12px}
+ .jCover img{right:0;width:34%}
+ .jLine span{letter-spacing:0}
+}
+@media(max-width:359px){
+ .jWish>span,.jTabs button{font-size:.9rem}
+ .jPhotos button{word-break:normal}
+ .jRoute button{font-size:.875rem;letter-spacing:0}
+ .jBadges{grid-template-columns:1fr}
+ .jSummary small{font-size:.8125rem}
+ .jShelf span{font-size:.8125rem}
+}
+@media(max-height:560px) and (orientation:landscape){
+ .jHead,.jTabs{position:relative;top:auto}
+ #journal{max-height:calc(100dvh - 16px)}
+}
+
+body:has(#journal[open]) #home *{animation-play-state:paused!important}

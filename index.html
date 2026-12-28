@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#faf9f4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="貓日和">
+<meta name="description" content="陪沐沐在客廳和主人的房間散步、玩耍，聽牠靠近時的呼嚕聲。">
+<title>貓日和</title>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="app.webmanifest">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="photo.css?v=17">
+<link rel="stylesheet" href="care.css?v=14">
+<link rel="stylesheet" href="daylight.css?v=15">
+<link rel="stylesheet" href="journal.css?v=18"><link rel="stylesheet" href="pawplay.css?v=18">
+</head>
+<body class="setupOpen">
+<main id="home" aria-label="貓日和，我的家">
+  <picture id="view"><img id="bgPhoto" alt=""></picture>
+  <div id="glints" aria-hidden="true"></div>
+  <header>
+    <div class="status hud"><h1><canvas data-icon="paw"></canvas>貓日和</h1><button id="daySwitch" class="time" aria-expanded="false" aria-controls="lightPanel" aria-label="日夜光線與掛鐘"><span id="lightBadge" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+       <g class="dayIcon"><circle cx="12" cy="12" r="5" fill="#ffd979"/><path d="M12 1v2.4M12 20.6V23M1 12h2.4M20.6 12H23M4.2 4.2l1.7 1.7m12.2 12.2 1.7 1.7m0-15.6-1.7 1.7M5.9 18.1l-1.7 1.7"/></g>
+       <g class="duskIcon"><path fill="#ffcb83" d="M6 15a6 6 0 0 1 12 0Z"/><path d="M12 3v2M2 15h20M6 19h12m-15-4h2m14 0h2M3.5 6.5l1.8 1.8m15.2-1.8-1.8 1.8"/></g>
+       <g class="nightIcon"><path fill="#ffdc93" d="M20.8 15.5A9.3 9.3 0 0 1 8.5 3.2 9.4 9.4 0 1 0 20.8 15.5Z"/><path d="M17 3v6m-3-3h6"/></g>
+      </svg>
+     </span><time id="clock"></time><svg class="fold" viewBox="0 0 12 8" aria-hidden="true"><path stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m1.5 2 4.5 4 4.5-4"/></svg></button></div>
+    <div class="tools">
+      <button class="hud tool" id="camera" aria-label="鏡頭與縮放" aria-controls="lensPanel" aria-expanded="false"><span data-symbol="camera"></span><span id="camMode">跟拍</span></button>
+      <button id="adjust" class="hud tool" aria-label="調整場景"><span data-symbol="tune"></span><span class="adjtxt">佈置</span></button><button id="phone" class="hud tool" aria-label="iPhone 模式"><canvas data-icon="phone"></canvas><span>iPhone</span></button>
+      <button id="sound" class="hud tool" aria-label="開啟音效" aria-pressed="false"><canvas data-icon="off"></canvas></button>
+      <button id="gear" class="hud tool" aria-label="設定"><canvas data-icon="gear"></canvas></button>
+    </div>
+  </header>
+  <button type="button" id="roomDoor" class="hud" data-to="bedroom">
+    <svg aria-hidden="true" class="bedIcon" viewBox="0 0 24 24"><path d="M3 17V6m0 10h18v2m0-2v-4a2 2 0 0 0-2-2h-8v6M3 13h8"/><circle cx="7" cy="9" r="1.9"/></svg>
+    <span>主人的房間</span>
+    <svg aria-hidden="true" class="doorArrow" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg>
+  </button>
+  <button type="button" id="journalButton" class="hud" aria-haspopup="dialog" aria-label="陪伴手帳" hidden>
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M8 3v18M2 8h3m-3 8h3"/><path fill="currentColor" stroke="none" d="M14 16c-1-.9-4-3-4-5a2.2 2.2 0 0 1 4-1.35A2.2 2.2 0 0 1 18 11c0 2-3 4.1-4 5Z"/></svg>
+    <span>手帳</span><b id="wishCount">0/3</b>
+  </button>
+  <section id="lightPanel" class="hud" aria-label="日夜光線" hidden>
+   <div class="lensTitle"><strong>日夜光線</strong><button aria-label="收起光線選單" id="lightsClose"><span data-symbol="close"></span></button></div>
+   <div class="lensTabs" role="group" aria-label="切換光線">
+    <button data-light="auto">自動</button><button data-light="day">白天</button><button data-light="dusk">傍晚</button><button data-light="night">夜晚</button>
+   </div>
+   <div class="timeActions"><span id="lightLive"></span><button id="findClock"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>看掛鐘</button></div>
+  </section>
+  <div id="audioPrompt" hidden>
+    <button id="startAudio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4zM15 8.5q3 3.5 0 7m3-10q5.5 6.5 0 13"/></svg><span id="startLabel">開啟貓聲和音樂</span></button>
+    <button id="dismissAudio" aria-label="保持靜音"><span data-symbol="close"></span></button>
+  </div>
+  <section id="lensPanel" class="hud" aria-label="鏡頭與縮放" hidden>
+    <div class="lensTitle"><strong>鏡頭模式</strong><button id="camReset">重設</button><button aria-label="收起鏡頭選單" id="camClose"><span data-symbol="close"></span></button></div>
+    <div class="lensTabs" role="group" aria-label="切換鏡頭模式">
+      <button data-lens="follow" aria-pressed="true">跟拍</button>
+      <button data-lens="fixed" aria-pressed="false">定鏡</button>
+      <button data-lens="close" aria-pressed="false">特寫</button>
+    </div>
+    <p id="camHint"></p>
+    <div class="magnify"><button aria-label="縮小" data-zoom="-10"><span data-symbol="minus"></span></button>
+      <input type="range" id="magnify" aria-label="畫面倍率" min="75" max="180" step="1" value="100">
+      <button aria-label="放大" data-zoom="10"><span data-symbol="plus"></span></button><output id="magValue" for="magnify">1×</output>
+    </div>
+  </section>
+  <button class="hud" id="countdown" hidden><canvas data-icon="focus"></canvas><span></span><b class="remaining"></b></button>
+  <div id="pets"></div>
+  <button type="button" id="callOut" class="hud" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 13c-1-2 0-7 1-9l5 3q2-.5 4 0l5-3c1 2 2 7 1 9 1 5-4 7-8 7s-9-2-8-7Z"/><path d="M8 12v1m8-1v1m-5 2 1 1 1-1"/></svg>叫牠出來</button>
+  <button class="hud" id="backToCat" hidden>回到貓咪身邊</button>
+  <div id="throwBar" hidden><img alt=""><span aria-live="polite"></span><button aria-label="取消丟玩具"><span data-symbol="close"></span></button></div>
+  <div id="effects" aria-hidden="true"></div>
+  <section id="dock" class="hud" aria-label="貓咪互動">
+    <button id="profile" aria-label="查看貓咪狀態">
+      <span class="portrait"><canvas width="64" height="64" id="face"></canvas></span>
+      <span class="detail">
+        <span class="name"><span id="petName"></span><i class="triangle"></i></span>
+        <span class="meters">
+          <span class="stat"><canvas data-icon="heart"></canvas><span class="meter" id="love" role="meter" aria-label="親密度" aria-valuemin="0" aria-valuemax="100"><i></i></span></span>
+          <span class="stat"><canvas data-icon="fish"></canvas><span class="meter" id="food" role="meter" aria-label="飽足感" aria-valuemin="0" aria-valuemax="100"><i></i></span></span>
+        </span>
+      </span>
+    </button>
+    <div id="actions">
+      <button data-act="feed"><img src="mumu/tin.webp" alt=""><span>餵食</span></button>
+      <button data-act="pet"><canvas data-icon="pet"></canvas><span>摸摸</span></button>
+      <button data-act="play"><canvas data-icon="play"></canvas><span>玩具</span></button>
+      <button data-act="litter" aria-label="貓砂盆"><img src="mumu/tray.webp" alt=""><span>貓砂</span></button>
+      <button data-act="sleep"><canvas data-icon="sleep"></canvas><span>睡覺</span></button>
+      <button data-act="album" hidden><span data-symbol="photo"></span><span>姿勢</span></button><button data-act="focus"><canvas data-icon="focus"></canvas><span>專注</span></button>
+    </div>
+  </section>
+  <section id="tuner" hidden aria-label="調整場景"></section>
+  <div id="notice" role="status" hidden></div>
+</main>
+<dialog id="sheet" class="hud" aria-labelledby="heading">
+  <div class="sheetHead"><h2 id="heading"></h2><button aria-label="關閉" id="close"><canvas data-icon="close"></canvas></button></div>
+  <div id="content"></div>
+</dialog>
+<section id="welcome" aria-label="進入貓日和" aria-busy="true">
+  <div class="arrival">
+    <div aria-hidden="true" class="arrivalPic"><img src="livecat/01.png?v=5" alt="" fetchpriority="high"></div>
+    <div class="arrivalTitle">貓日和</div>
+    <p id="loadingText" role="status">正在準備客廳…</p>
+    <div id="movieProgress" hidden>
+      <div class="loadTrack" role="progressbar" aria-label="動作載入進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+      <div class="loadDetail"><span id="clipCount"></span><strong id="clipPct"></strong></div>
+    </div>
+    <p id="loadHint" hidden></p>
+    <div class="loadActions" hidden>
+      <button id="retry" hidden>重新載入</button>
+      <button id="continueLoad" hidden>先進入客廳</button>
+    </div>
+  </div>
+</section>
+<dialog id="studio" aria-labelledby="studioTitle"><div id="panel"></div></dialog>
+<script src="shots.js?v=13"></script><script src="preload.js?v=13"></script><script src="film.js?v=13"></script><script src="contact.js?v=14"></script><script src="newfeet.js?v=17"></script><script src="hops.js?v=17"></script>
+<script src="breeze.js?v=16"></script><script src="care.js?v=14"></script>
+<script src="wallclock.js?v=15"></script><script src="daylight.js?v=18"></script><script src="traylight.js?v=15"></script>
+<script src="companion.js?v=18"></script><script src="journal.js?v=18"></script><script src="pawplay.js?v=18"></script><script src="furlight.js?v=16"></script><script src="room.js?v=18"></script><script src="photos.js?v=18"></script><script src="pixels.js"></script><script src="foley-pack.js?v=14"></script><script src="foley.js?v=14"></script><script src="audio.js?v=14"></script><script src="app.js?v=18"></script>
+</body></html>

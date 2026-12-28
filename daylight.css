@@ -1,0 +1,55 @@
+/* The lamp and window blend only with the changing photo. */
+#view{isolation:isolate}
+.real .actor .fur{filter:brightness(var(--light)) var(--room-tone,brightness(1))}
+.real .status{gap:13px;padding:0 15px}
+.real #daySwitch{display:flex;gap:7px;min-height:42px;padding-left:12px;border-left:1px solid #d8d9ca;white-space:nowrap}
+#lightBadge{color:#a3671c}
+#lightBadge svg{width:23px;height:23px}
+#lightBadge[data-period="傍晚"]{color:#b65627}
+#lightBadge[data-period="夜晚"]{color:#35475c}
+#lightBadge:not([data-period="傍晚"]) .duskIcon,#lightBadge:not([data-period="夜晚"]) .nightIcon,#lightBadge:is([data-period="傍晚"],[data-period="夜晚"]) .dayIcon{display:none}
+#daySwitch .fold{width:11px;height:8px;opacity:.65}
+#daySwitch[aria-expanded="true"] .fold{transform:rotate(180deg)}
+#lightPanel{position:absolute;left:max(var(--gutter),env(safe-area-inset-left));top:calc(var(--gutter) + env(safe-area-inset-top) + 70px);width:min(319px,calc(100% - 2 * var(--gutter)));height:auto;border-radius:22px;z-index:27;padding:6px 14px;color:var(--deep)}
+#lightPanel button{min-height:42px;font-weight:650}
+#lightsClose{width:44px;margin-right:-9px}
+#lightsClose svg,#findClock svg{width:19px;height:19px}
+.real #lightPanel [aria-pressed=true]{background:var(--green);color:white}
+.timeActions{display:flex;align-items:center;justify-content:space-between;margin:4px 0 1px;font-size:.925rem}
+#findClock{color:var(--green);gap:5px;padding:0 4px}
+#lightLive{font-size:.875rem;color:#57675b}
+.arranging #lightPanel,.arranging #daySwitch,#home:has(#lightPanel:not([hidden])) #audioPrompt,.wallView #audioPrompt{display:none}
+.wallView #backToCat{top:auto;bottom:calc(var(--base) + 127px);background:#fffaf0ee}
+.wallView .actor :is(.tag,.bubble,.zzz){visibility:hidden}
+body[data-period="夜晚"] #home .hud:not(#lightPanel,#lensPanel,#dock),body[data-period="夜晚"] .tag,body[data-period="夜晚"] .bubble{
+ background:#282739ed;color:#fff1d9;border-color:#fff7d629;box-shadow:0 4px 18px #05071224
+}
+body[data-period="夜晚"] :is(.tag,.bubble):before{background:#282739}
+body[data-period="夜晚"] #lightBadge{color:#ffdf95}
+body[data-period="夜晚"] #daySwitch{border-left-color:#f0dabf4c}
+body[data-period="夜晚"] #home #dock{background:#e7dfd5f2;border-color:#f4e4dd77}
+body[data-period="夜晚"] #dock #actions button{background:#fdf5e8b8}
+body[data-period="夜晚"] #dock #actions button:is(.active,:hover){background:#d0e0ce}
+body[data-period="夜晚"] #dock #actions button.needsScoop{background:#f9d9bd}
+@media(max-width:990px),(max-aspect-ratio:4/5),(max-height:520px){
+ .real .status{padding:0 12px}
+ .real .status h1{display:none}
+ .real #daySwitch{padding:0;border:0;gap:5px}
+ #lightBadge svg{width:19px;height:19px}
+ .real #clock{font-size:1rem}
+ #lightPanel{top:calc(var(--gutter) + env(safe-area-inset-top) + 54px)}
+}
+@media(max-width:990px) and (min-width:761px) and (min-aspect-ratio:4/5) and (min-height:521px){
+ #lightPanel{top:calc(var(--gutter) + env(safe-area-inset-top) + 70px)}
+}
+@media(max-width:670px),(max-aspect-ratio:4/5){.wallView #backToCat{bottom:calc(var(--base) + 151px)}}
+@media(max-width:409px){
+ .real .status{padding:0 9px}
+ #daySwitch .fold{display:none}
+}
+@media(max-width:359px){
+ .real #clock{font-size:.89rem}
+ .real .status{padding:0 6px}
+ #lightBadge svg{width:16px;height:16px}
+}
+@media(max-height:520px) and (orientation:landscape){.wallView #backToCat{bottom:calc(var(--base) + 87px);height:37px}}

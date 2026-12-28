@@ -1,0 +1,69 @@
+/* Keep the same single action row when the tray is added to the dock. */
+.real #actions{min-width:0}
+.real #actions button{min-width:0}
+.real #actions [data-act=litter]{position:relative}
+.real #actions [data-act=litter] img{
+ width:46px;max-width:94%;height:42px;object-fit:contain;pointer-events:none;
+ filter:drop-shadow(0 2px 2px #56412922)
+}
+.real #actions [data-act=litter].hasLitter:after{
+ position:absolute;content:"";width:8px;height:8px;right:5%;top:8%;border-radius:50%;
+ background:#bd812f;box-shadow:0 0 0 2px #fff9ef
+}
+.real #actions [data-act=litter].needsScoop{background:#f9e1d2;color:#923c23}
+.real #actions [data-act=litter].needsScoop:after{background:#c44020}
+@media(max-width:830px){
+ .real #actions [data-act=litter] img{height:36px;width:40px}
+}
+@media(max-width:760px),(max-aspect-ratio:4/5){
+ .real #actions [data-act=litter] img{height:30px;width:35px}
+}
+@media(max-width:370px) and (orientation:portrait){
+ .real #actions{gap:3px}
+ .real #dock{padding-inline:6px}
+ .real #actions button{letter-spacing:0}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .real #actions [data-act=litter] img{height:24px;width:32px}
+}
+@media(max-height:520px) and (max-width:520px) and (orientation:landscape){
+ .real #dock{gap:6px;padding-inline:5px;width:97%}
+ .real #actions{gap:3px}
+ .real #profile{padding-right:5px}
+ .real #profile .meter{width:36px}
+ .real #profile #petName{max-width:3em}
+ .real #actions button{letter-spacing:0}
+}
+#trayCare{font-size:1rem;line-height:1.5}
+.trayBanner{
+ display:flex;gap:15px;align-items:center;
+ padding:17px 15px;background:#edf1e6;border-radius:18px
+}
+.trayBanner img{width:29%;height:68px;object-fit:contain;filter:drop-shadow(0 4px 4px #554a3229)}
+#traySummary{font-size:1.1rem;line-height:1.4}
+#trayCounts{margin-top:4px;font-size:.95rem;color:#515d4e}
+.trayActions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:13px}
+.trayActions button{min-height:46px;background:#e6ede1;border-radius:14px;color:var(--green)}
+#trayLocate{background:#f0eadf;color:#584c38}
+#trayClean{color:white;background:var(--green)}
+#trayCare button:disabled{background:#eae9e0;color:#717368;cursor:default}
+.traySetting{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+ font-weight:650;border-top:1px solid var(--line);padding-top:16px;margin:20px 0 4px
+}
+#trayInterval{
+ color:var(--deep);background:var(--paper);font:inherit;min-height:44px;min-width:112px;
+ padding:6px 10px;border-radius:13px;border:1px solid #c7cdbf
+}
+#trayTime{font-size:1rem;color:var(--green);font-weight:650;font-variant-numeric:tabular-nums}
+#trayHelp{font-size:.93rem;color:#586458;line-height:1.55;margin:5px 0 19px}
+#trayCare.urgent .trayBanner{background:#f8e8da}
+#trayCare.urgent #traySummary,#trayCare.urgent #trayTime{color:#913b20}
+@media(max-width:360px){
+ .trayBanner{padding:13px 9px;gap:9px}
+ #traySummary{font-size:1rem}
+ #trayCounts{font-size:.875rem}
+}
+@media(hover:hover){
+ #trayCare button:not(:disabled):hover{filter:brightness(.94)}
+}
