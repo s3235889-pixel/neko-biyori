@@ -1,11 +1,18 @@
 'use strict';
-// All exposure numbers refer to complete photographs. Room time drives both
+// Integer exposures are full photos. Half steps use registered pairs. Room time drives both
 // actors, even after an interrupted requestAnimationFrame or camera pinch.
 window.MumuSnuggle=(()=>{
  const frames=(track,t)=>{
   let i=0;
   while(i+1<track.length&&t>=track[i+1][0])i++;
-  return track[i].slice(1)
+  const row=track[i],next=track[i+1],result=row.slice(1);
+  // Both actors share the same key times. Advance the leading half of
+  // the cat's pose on the offbeat without advancing the fingertips.
+  if(row.length===3||track===rub){
+   if(next&&Math.abs(row[1]-next[1])===1&&t>=(row[0]+next[0])/2)
+    result[0]=(row[1]+next[1])/2
+  }
+  return result
  };
  const rubTimes=[0,.09,.20,.34,.43,.56,.68,.85,1.04,1.16,1.29,1.42,1.53,1.65,1.77,1.92,2.14];
  const rub=rubTimes.map((t,i)=>[t,i]);
@@ -26,9 +33,11 @@ window.MumuSnuggle=(()=>{
   [9.56,15,23],[9.79,15,24],[10.1,15,25],[10.46,15,24],[10.85,15,23],
   [11.15,15,22],[11.4,15,21],[11.65,15,20]
  ];
+ const breaths=[[0,16,0],[.57,17,0],[1.17,18,0],[1.88,17,0],[2.47,16,0]];
  function nap(t){
   const b=t%2.95;
-  const cat=b<.57?16:b<1.17?17:b<1.88?(t%11.8>7.3&&t%11.8<7.54?19:18):b<2.47?17:16;
+  const twitch=Math.abs(t%11.8-7.42);
+  const cat=twitch<.09?19:twitch<.16?18.5:frames(breaths,b)[0];
   const beat=t%9.3;
   const arm=beat<5?20:frames([[5,21],[5.3,22],[5.6,23],[5.88,24],[6.3,25],[6.9,24],[7.35,23],[7.65,22],[8,21],[8.45,20]],beat)[0];
   return [cat,arm]

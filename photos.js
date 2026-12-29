@@ -625,19 +625,26 @@ function pickUp(p){
 function setDown(p){
  const a=p.lift;if(!a){if(!p.actor)api.pose(p,'sit');return}
  const now=performance.now();
- a.land=api.prefs.motion?Math.max(now,a.start+(a.animated?Math.max(190,a.path.length*17):90)):now;
+ a.land=api.prefs.motion?Math.max(now,a.start+(a.animated?Math.max(190,a.path.length*31):90)):now;
  a.endHeight=p.z;
  p.el.classList.remove('held');p.el.classList.add('landing')
 }
-function paintLift(p,a,num){
+function liftFrame(p,a,path,t){
+ const f=Math.min(t*path.length,path.length-1),i=Math.floor(f);
+ paintLift(p,a,path[i],f-i>=.5?path[i+1]:null)
+}
+function paintLift(p,a,num,next){
  const key=director?.carryKey?.();
- if(a.drawn===num&&key===a.lightKey)return;
+ if(a.drawn===num&&next===a.next&&key===a.lightKey)return;
+ a.next=next;
  a.lightKey=key;
  const c=p.ctx.canvas;
  const tile=carryStrip.naturalWidth/6||384;
  if(c.width!==tile||c.height!==tile)c.width=c.height=tile;
  p.ctx.clearRect(0,0,tile,tile);
- p.ctx.drawImage(carryStrip,num%6*tile,Math.floor(num/6)*tile,tile,tile,0,0,tile,tile);
+ const cut=window.MumuDetail?.transition('carry',num,next);
+ if(cut)window.MumuDetail.sheet(p.ctx,carryStrip,tile,6,cut);
+ else p.ctx.drawImage(carryStrip,num%6*tile,Math.floor(num/6)*tile,tile,tile,0,0,tile,tile);
  director?.carryLight?.(p.ctx,tile);
  a.drawn=num
 }
@@ -647,7 +654,7 @@ function animateLift(p,layer,c,now,redraw){
  const still=!api.prefs.motion;
  const dt=clamp((now-a.t)/1000,.001,.045);
  const landing=a.land!=null&&now>=a.land;
- const elapsed=Math.max(0,now-a.start),duration=Math.max(204,a.path.length*24);
+ const elapsed=Math.max(0,now-a.start),duration=Math.max(245,a.path.length*34);
  const riseEnd=a.land!=null?Math.min(duration,Math.max(1,a.land-a.start)):duration;
  const lift=clamp(elapsed/riseEnd,0,1),u=landing?(still?1:clamp((now-a.land)/302,0,1)):0;
  const input=clamp((p.x-a.x)/(p.photoSize||1)/dt,-5,5);
@@ -676,11 +683,10 @@ function animateLift(p,layer,c,now,redraw){
  if(a.animated&&!still){
   if(landing){
    const land=[18,17,16,15,14,13,12,0,0];
-   paintLift(p,a,land[Math.min(land.length-1,Math.floor(u*land.length))]);
+   liftFrame(p,a,land,u);
    p.el.dataset.clip='landing'
   }else{
-   const idx=Math.min(a.path.length-1,Math.floor(lift*a.path.length));
-   paintLift(p,a,a.path[idx]);p.el.dataset.clip=lift>=1?'carry':'pickup'
+   liftFrame(p,a,a.path,lift);p.el.dataset.clip=lift>=1?'carry':'pickup'
   }
  }
  if(u<1)return true;

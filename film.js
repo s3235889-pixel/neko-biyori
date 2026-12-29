@@ -170,18 +170,33 @@
  let warmSlot=null;
  // A frame slot shares the same route/gesture logic as a video slot. No
  // media element, decoder startup, alpha readback or allocations at a cut.
+ // Keep the original 30 Hz contact / sound timeline. Subdivide each run
+ // of held exposures once, including one-tick gestures. Never insert a
+ // transition across a cut, and leave the last rest exposure intact.
+ const schedules=new WeakMap();
+ function exposureTiming(keys){
+  if(schedules.has(keys))return schedules.get(keys);
+  const mid=new Int32Array(keys.length*2).fill(-1);
+  for(let start=0,end;start<keys.length;start=end){
+   end=start+1;
+   while(end<keys.length&&keys[end]===keys[start])end++;
+   if(end<keys.length)mid.fill(keys[end],start+end,2*end)
+  }
+  schedules.set(keys,mid);
+  return mid
+ }
  function frameSlot(clip,keys){
   const clock={duration:keys.length/30,currentTime:0,playbackRate:1,paused:true,
    pause(){this.paused=true},play(){this.paused=false}};
   library.warm(keys);
-  return {clip,keys,video:clock,meta:{},fps:30,lastRead:-Infinity,head:true}
+  return {clip,keys,mid:exposureTiming(keys),video:clock,meta:{},fps:30,lastRead:-Infinity,head:true}
  }
- function show(s,slot,index){
-  const key=slot.keys[index];
-  if(s.frameKey!==key||!s.painted){
-   library.paint(s.ctx,key);
-   s.top=library.frames[key][6]/library.width;
-   s.frameKey=key;s.painted=true;s.serial=(s.serial||0)+1
+ function show(s,slot,tick){
+  const index=tick>>1,key=slot.keys[index],next=slot.mid[tick];
+  if(s.frameKey!==key||s.nextKey!==next||!s.painted){
+   library.paint(s.ctx,key,next<0?null:next);
+   s.top=(library.frames[key][6]+library.frames[next<0?key:next][6])/(2*library.width);
+   s.frameKey=key;s.nextKey=next;s.painted=true;s.serial=(s.serial||0)+1
   }
   slot.lastRead=slot.video.currentTime;slot.drew=true;slot.index=index
  }
@@ -515,7 +530,7 @@
    const limit=wake?clock.currentTime:Math.min(s.exitAt,clock.duration);
    const until=Math.max(0,(limit-clock.currentTime)/clock.playbackRate);
    clock.currentTime=Math.min(limit,clock.currentTime+dt*clock.playbackRate);
-   const i=Math.min(slot.keys.length-1,Math.floor(clock.currentTime*30+.00001));
+   const i=Math.min(slot.mid.length-1,Math.floor(clock.currentTime*60+.00001));
    show(s,slot,i);
    if(dt+.000001<until||!q?.keys)return;
    if(s.settle>0&&s.auto&&s.reason!=='request'){

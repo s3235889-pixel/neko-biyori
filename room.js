@@ -78,8 +78,18 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
  const media=window.MumuMedia,links=media?.ready?media.links:null;
  const strips=links?{arcL:links.left,arcR:links.right,poise:links.stand,advance:links.come,landSeat:links.seat}:{};
  const linkCtx=document.createElement('canvas').getContext('2d');
+ const poseCtx=document.createElement('canvas').getContext('2d');
+ let lastPose='';
  let lastLink=-1;
- function sample(frame,idx=0){
+ const detail=window.MumuDetail;
+ const half=n=>Math.round(n*2)/2;
+ const cycle=(k,n,count,start=0)=>{
+  const q=Math.floor(n*2)/2%count;
+  sample(k,start+Math.floor(q),q%1?start+(Math.floor(q)+1)%count:null)
+ };
+ function sample(frame,idx=0,next=null){
+  if(idx%1){next=Math.ceil(idx);idx=Math.floor(idx)}
+  cat.next=next;
   cat.frame=frame;cat.idx=idx;
   if(frame==='turn')cat.stance=idx===13?'back':'turn';
   else if(frame==='pivot')cat.stance=idx===13?'front':'pivot';
@@ -103,7 +113,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
  function seq(k,a,b,s){
   add(()=>{
    if(a===b){sample(k,b);return}
-   timed(k,s,t=>sample(k,Math.round(lerp(a,b,t))));
+   timed(k,s,t=>sample(k,half(lerp(a,b,t))));
    act.join=k!=='sniff'||s<1
   })
  }
@@ -111,7 +121,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   const key=d===1?'arcR':'arcL',last=links?strips[key].length-1:0;
   if(links){media.warm(strips[key]);seq(key,outward?0:last,outward?last:0,last*.045)}
   else seq('pivot',outward?13:4,outward?4:13,.49);
-  add(()=>sample(outward?'walk':links?'poise':'come',outward&&links&&d===1?3:0))
+  add(()=>sample(outward?'walk':links?'poise':'come',outward&&links&&d===1?7:0))
  }
  // A quarter-facing cat only needs the last part of a profile turn.
  // Use the matching shoulder position on each of the two front turns.
@@ -189,13 +199,14 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   const k=cat.frame,rate=idleRate[k];
   if(!rate)return;
   if(idleKey!==k){idleKey=k;idleSince=time;idleIndex=cat.idx}
-  const i=idleIndex+Math.floor((time-idleSince)*rate);
-  sample(k,k==='poise'?5-Math.abs(i%10-5):i%16)
+  const i=idleIndex+(time-idleSince)*rate;
+  if(k==='poise')sample(k,half(5-Math.abs(i%10-5)));
+  else cycle(k,i,16)
  }
  function linger(k,duration,initial=0){
   add(()=>{
    const start=cat.frame===k?cat.idx:initial;
-   timed(k,duration,t=>sample(k,(start+Math.floor(t*duration*idleRate[k]))%16))
+   timed(k,duration,t=>cycle(k,start+t*duration*idleRate[k],16))
   })
  }
  function angle(d=cat.side,seated=false,duration=rand(3.6,6.5)){
@@ -219,7 +230,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
    timed('diagonal',clip(dist/(unit*.59),.63*n,.94*n),t=>{
     const u=lerp(t,smooth(t),.21);
     cat.x=lerp(x0,x,u);cat.y=cat.floor=Math.max(floorAt(cat.x),lerp(y0,y,u));
-    sample('diagonal',Math.floor(u*12*n)%12)
+    cycle('diagonal',Math.min(u*16*n,n*16-1),16)
    },()=>sample('listen',10))
   })
  }
@@ -233,11 +244,12 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
    diagonal(x,y,d);linger('listen',rand(2.6,4.2),10)
   })
  }
- // Travel only advances as the planted paws move back in the recorded gait.
- const ticks=[0,2,4,6,8,10,13,16,20,23,25],stride=[0,8,24,37,49,69,85,105,130,143,150];
+ // Time and displacement of the planted paws in the 24-exposure walk.
+ const ticks=[0,2,5,7,8,10,12,14,18,21,24],stride=[0,8,24,37,49,69,85,105,130,143,150];
  function phase(t){
-  let i=0;while(i<9&&ticks[i+1]<=t*25)i++;
-  return [i,lerp(stride[i],stride[i+1],(t*25-ticks[i])/(ticks[i+1]-ticks[i]))/150]
+  const q=24*t;
+  let i=0;while(i<9&&ticks[i+1]<=q)i++;
+  return lerp(stride[i],stride[i+1],(q-ticks[i])/(ticks[i+1]-ticks[i]))/150
  }
  function travel(x,y,mode='walk'){
   const dx=x-cat.x,dy=y-cat.y,d=Math.sign(dx)||cat.side;
@@ -265,18 +277,20 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   const away=dy<-18&&(mode==='away'||-dy>.39*Math.abs(dx));
   side(d);
   if(away)seq('turn',0,3,.24);
-  const n=Math.max(1,Math.round(dist/(unit*(run?1.27:away?.48:.50))));
-  const secs=run?clip(dist/(unit*3.14),n*.34,n*.51):clip(dist/(unit*.64),n*.58,n*.96);
+  const n=Math.max(1,Math.round(dist/(unit*(run?1.27:away?.48:.54))));
+  const secs=run?clip(dist/(unit*2.99),n*.40,n*.51):clip(dist/(unit*.64),n*.58,n*.96);
   add(()=>{
    const x0=cat.x,y0=cat.y;
    timed(run?'run':away?'away':'walk',secs,t=>{
     // Short acceleration ramps at either end preserve stride synchronisation.
     const r=Math.min(.16,.17/n),ease=(t<r?.5*t*t/r:t>1-r?1-r-.5*(1-t)**2/r:t-r*.5)/(1-r);
-    const q=clip(ease)*n,i=Math.min(Math.floor(q),n-1),f=q-i,[index,step]=phase(f);
+    const q=clip(ease)*n,i=Math.min(Math.floor(q),n-1),f=q-i,step=phase(f);
     const gallop=f<.15?f*.65:f>.89?1-(1-f)*.66:.0975+(f-.15)*(.8299/.74);
     const u=(i+(run?gallop:away?f:lerp(step,f,.29)))/n;
     cat.x=lerp(x0,x,u);cat.y=cat.floor=Math.max(floorAt(cat.x),lerp(y0,y,u));
-    sample(run?'run':away?'away':'walk',run?(4+Math.floor(f*12))%12:away?Math.min(15,Math.floor(16*f)):index)
+    if(run)sample('run',(8+Math.floor(f*24))%24);
+    else if(away)cycle('away',f*16,16);
+    else sample('walk',Math.min(23,Math.floor(f*24)))
    },()=>{cat.x=x;cat.y=cat.floor=Math.max(y,floorAt(x));sample(away?'turn':'walk',away?3:0)})
   })
  }
@@ -383,7 +397,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
       cat.x=lerp(from.x,den.x,walk);
       cat.y=cat.floor=lerp(from.y,denDepth(den),depth);
       s.shade=smooth(clip((t-.28)/.54));
-      const i=t<.20?Math.floor(t*20):t<.77?4+Math.floor((t-.20)*12):t<.88?11:12+Math.floor((t-.88)*31);
+      const i=t<.20?half(t*20):t<.77?4+half((t-.20)*12):t<.88?11:11+half((t-.88)*34);
       sample('stalk',Math.min(15,i))
      },()=>{
       s.phase='hide';note(key);s.at=time;s.shade=1;sample('stalk',15);ready=time+s.stay;
@@ -404,7 +418,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
    cat.y=cat.floor=lerp(y0,den.entry,depth);
    s.shade=1-smooth(clip((t-.15)/.57));
    // Turn the eyes back along the path, extend paws and rise after clearing the edge.
-   const i=t<.16?Math.round(lerp(idx,11,t/.16)):t<.26?10:t<.76?4+Math.floor((t-.26)*12):Math.max(0,3-Math.floor((t-.76)*16));
+   const i=t<.16?half(lerp(idx,11,t/.16)):t<.26?10:t<.76?4+half((t-.26)*12):Math.max(0,4-half((t-.76)*17));
    sample('stalk',i)
   },()=>{
    shelter=null;sample('walk');ready=time+4.5;
@@ -515,19 +529,19 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
        cat.y=cat.floor=lerp(entering?y0:tray.y,entering?tray.y:453,h);
        cat.lift=4*h*(1-h)*36;cat.y-=cat.lift;
        visit.inside=entering?h>.46:h<.52;
-       sample('jump',Math.min(15,Math.floor(u*16)))
+       sample('jump',Math.min(15,half(u*16)))
       }else{
        cat.x=tray.x;cat.y=cat.floor=tray.y;cat.lift=0;visit.inside=true;
        const a=e-enter;
-       if(a<bend)sample('squat',Math.round(a/bend*7));
+       if(a<bend)sample('squat',half(a/bend*7));
        else if(a<bend+hold){
-        sample('squat',7+Math.round(8*Math.sin((a-bend)/hold*Math.PI)));
+        sample('squat',7+half(8*Math.sin((a-bend)/hold*Math.PI)));
         if(!dirt&&a>bend+hold*.6){
          dirt=true;
          if(care?.used(kind))api.notice(kind==='poop'?'砂盆裡多了一份便便。':'砂盆裡多了一個尿塊。',1850)
         }
-       }else if(a<bend+hold+rise)sample('squat',Math.round(7*(1-(a-bend-hold)/rise)));
-       else sample('bat',Math.min(15,Math.floor((e-leave+scratch)*16/scratch)))
+       }else if(a<bend+hold+rise)sample('squat',half(7*(1-(a-bend-hold)/rise)));
+       else sample('bat',Math.min(15,half((e-leave+scratch)*16/scratch)))
       }
       if(q<taps.length&&e>=taps[q]){
        if(q===3)fx('floor',.62,'land');
@@ -569,10 +583,10 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
      timed('dinner',total,t=>{
       const u=t*total-start;
       if(u<0)sample('meal',0);
-      else if(u<lower)sample('meal',Math.round(5*u/lower));
+      else if(u<lower)sample('meal',half(5*u/lower));
       else if(u<lower+lick){
        const z=(u-lower)/lick;
-       sample('meal',5+Math.min(10,Math.floor(z*44)%11));
+       cycle('meal',z*44,11,5);
        if(z*8>=bites&&bites<8){
         if(!bites){api.ate?.();note('feed');care?.fed()}
         bites++;fx('lick',rand(.89,1.12),'bite',meal)
@@ -581,7 +595,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
       }else{
        meal.level=0;
        const v=u-lower-lick;
-       if(v<raise)sample('meal',Math.round(5*(1-v/raise)));
+       if(v<raise)sample('meal',half(5*(1-v/raise)));
        else sample('meal',0);
        meal.opacity=1-smooth(clip((v-raise-.91)/.57))
       }
@@ -644,7 +658,10 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
      if(dist>7)timed('come',cycles*.87,t=>{
       const u=lerp(t,smooth(t),.33);
       cat.x=lerp(x0,x1,u);cat.y=cat.floor=lerp(y0,y1,u);
-      sample(links?'advance':'come',Math.floor(u*12*cycles)%12)
+      // Use the standing frame only at the ends, never between strides.
+      const step=u*12*cycles;
+      if(links&&(step<1||step>=12*cycles-1))cycle('advance',step,12);
+      else cycle('come',step,12)
      })
     });
     add(()=>{if(rub)api.caress();movie(rub?'nuzzle':'stand')})
@@ -796,7 +813,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   timed('book',1.88,t=>{
    const i=Math.round(15*smooth(t));
    owner.lap(i===13?12:i);
-   if(cat.frame==='rubleg')sample('rubleg',Math.round(19-3*smooth(t)))
+   if(cat.frame==='rubleg')sample('rubleg',half(19-3*smooth(t)))
   },()=>{
    owner.lap(16,'跳上膝蓋');
    snuggle.phase='jump';
@@ -834,7 +851,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   const start=Math.min(15,cat.idx),palm=owner.lapArm;
   owner.lap(null,'準備起身');
   timed('wake',after?.72:1.83,t=>{
-   const body=Math.round(lerp(start,2,smooth(t)));
+   const body=half(lerp(start,2,smooth(t)));
    sample('lapcat',body);
    // Clear the ears before the cat pushes up onto both front paws.
    const hand=Math.round(lerp(palm,16,smooth(clip(t*2.65))));
@@ -942,7 +959,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
    pending=()=>command(name,way);
    if(!meal.raising){
     meal.raising=true;const i=cat.idx;
-    timed('dinner',.46,t=>{sample('meal',Math.round((1-t)*Math.min(i,5)));meal.opacity=1-t})
+    timed('dinner',.46,t=>{sample('meal',half((1-t)*Math.min(i,5)));meal.opacity=1-t})
    }
    return
   }
@@ -1028,7 +1045,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
    if(pref.roam&&!api.state().focusEnd&&!armed&&(age>=shelter.stay||age>4&&care?.due()))leaveDen();
    else{
     // Pause between glances. No frame deformation, no continuous loop of head turns.
-    const beat=age%6.8,idx=beat<2?15:beat<2.53?15-Math.min(3,Math.floor((beat-2)*7)):beat<4.55?12:Math.min(15,12+Math.floor((beat-4.55)*7));
+    const beat=age%6.8,idx=beat<2?15:beat<2.53?15-Math.min(3,half((beat-2)*7)):beat<4.55?12:Math.min(15,12+half((beat-4.55)*7));
     sample('stalk',idx);
     return
    }
@@ -1100,7 +1117,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
      if(!a.done)wait(Math.max(.04,a.duration*(1.42+toyTypes[a.key].bounce)-(time-a.t0)));
      let hit=false;
      add(()=>timed('bat',1.02,t=>{
-      sample('bat',Math.min(15,Math.floor(t*16)));
+      sample('bat',Math.min(15,half(t*16)));
       if(hit||a!==toy||t<.39)return;
       hit=true;fx(a.key,.88,'bat',a);
       if(a.passes===2){note(a.key);if(a.toss)tappedToy=a.key}
@@ -1330,13 +1347,15 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
  const touched=document.createElement('canvas'),touchedInk=touched.getContext('2d');
  const shade=document.createElement('canvas'),sctx=shade.getContext('2d');
  shade.width=shade.height=112;
- let previousStamp='';
+ let previousStamp='',touchStamp='';
  function exposed(src,col,row,tile,flip,x,y,n,base,cacheKey){
   const light=home().light;
-  const key=[cacheKey,flip,light,Math.round((shelter?.shade||0)*48),sky.key,Math.round(x/3),Math.round(y/3),Math.round(n/3),Math.round(cat.lift/3)].join('/');
+  // Avoid upscaling a 320px pose to 496px just to light it and shrink it
+  // back to phone size. Keep both the original detail and the UHD path.
+  const w=Math.min(tile,496);
+  const key=[cacheKey,w,flip,light,Math.round((shelter?.shade||0)*48),sky.key,Math.round(x/3),Math.round(y/3),Math.round(n/3),Math.round(cat.lift/3)].join('/');
   if(key===previousStamp)return;
   previousStamp=key;
-  const w=496;
   if(buffer.width!==w)buffer.width=buffer.height=w;
   ink.clearRect(0,0,w,w);
   ink.save();
@@ -1365,16 +1384,37 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   const local=window.MumuFur?.sample(x,y+lift,sky,lift),light=local?.level??sun(x,y);
   const movie=k==='movie',poster=movie&&idx<0,large=k==='jump'||k==='run';
   const strip=strips[k],single=movie||!!strip,key=strip?.[idx],record=strip&&media.frames[key];
-  if(strip&&lastLink!==key){media.paint(linkCtx,key);lastLink=key}
+  let next=cat.next;
+  if(strip){
+   const link=key+':'+next;
+   if(lastLink!==link){media.paint(linkCtx,key,next==null?null:strip[next]);lastLink=link}
+  }
   const blink=k==='watch'&&owner?.response>=0;
-  if(blink)idx=owner.response;
-  const paired=k==='lapcat'||k==='rubleg';
-  const src=paired?owner.sheet(k):blink?owner.blink:strip?linkCtx.canvas:movie?(poster?frames.get(home()[poses[-idx-1]]):p.ctx.canvas):art[k];
-  const tile=src.width/(single?1:4),flip=!paired&&!blink&&!single&&d>0;
+  if(blink){
+   idx=Math.floor(owner.response);next=idx===owner.response?null:idx+1
+  }
+  const paired=k==='lapcat'||k==='rubleg',stride=k==='walk'||k==='run';
+  const mid=(k==='jump'||k==='vault')&&next!=null&&art[k+'Mid'];
+  let src=paired?owner.sheet(k):blink?owner.blink:strip?linkCtx.canvas:movie?(poster?frames.get(home()[poses[-idx-1]]):p.ctx.canvas):mid||art[k];
+  const cols=single?1:stride?6:4,tile=src.width/cols,flip=!paired&&!blink&&!single&&k!=='come'&&d>0;
   const n=size()*(large?16/13:1),base=large?.8333:single?.88:.885;
-  const [top,end,...feet]=window.pawContact[k]?.[blink?3:idx]||[manual?.visible??(record?record[6]/media.width:.14),.88];
-  const ground=y+lift,footLift=Math.max(0,(base-end)*n);
-  exposed(src,single?0:idx%4,single?0:Math.floor(idx/4),tile,flip,x,ground,n,base,[k,idx,frameId,blink].join(':'));
+  const bank=mid?k+'Mid':k;
+  const cut=!single&&!mid&&detail?.transition(blink?'slowblink':k,idx,next);
+  const contact=(cut&&detail.contacts[blink?'slowblink':k]?.[cut.from+':'+cut.to])
+    ||detail?.feet[bank]?.[idx]||window.pawContact[k]?.[blink?3:idx];
+  const [top,end,...feet]=contact||[manual?.visible??(record?record[6]/media.width:.14),.88];
+  const ground=y+lift;
+  const stamp=[k,idx,next,frameId,blink].join(':');
+  if(cut){
+   if(lastPose!==stamp){
+    if(poseCtx.canvas.width!==tile)poseCtx.canvas.width=poseCtx.canvas.height=tile;
+    poseCtx.clearRect(0,0,tile,tile);detail.sheet(poseCtx,src,tile,cols,cut);
+    lastPose=stamp
+   }
+   src=poseCtx.canvas
+  }
+  const footLift=Math.max(0,(base-end)*n);
+  exposed(src,single||cut?0:idx%cols,single||cut?0:Math.floor(idx/cols),tile,flip,x,ground,n,base,stamp);
   // Clip both the coat and contact shadows behind the actual front rail.
   // The tabletop and nearer legs are composited in front below.
   if(shelter){
@@ -1436,15 +1476,19 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
    // Leave the pickup texture intact if the player drags Mumu mid-stroke.
    const w=buffer.width;
    if(touched.width!==w)touched.width=touched.height=w;
-   touchedInk.clearRect(0,0,w,w);touchedInk.drawImage(buffer,0,0);
-   if(k==='lapcat')affection.hand(touchedInk,owner.sheet('lapread'),owner.lapArm,x,y,n,base,w,owner.opacity);
-   else if(k==='rubleg'){
-    const u=(1096-x+n/2)*w/n;
-    touchedInk.save();touchedInk.globalCompositeOperation='source-atop';
-    const shadow=touchedInk.createLinearGradient(u-w*.057,0,u+w*.08,0);
-    shadow.addColorStop(0,'#492a1400');shadow.addColorStop(1,'#492a143a');
-    touchedInk.fillStyle=shadow;touchedInk.fillRect(0,0,w,w);touchedInk.restore()
-   }else owner.maskHand(touchedInk,x,y,n,base,w);
+   const contactKey=[previousStamp,owner.hand,owner.lapArm,owner.opacity,x,y,n].join('/');
+   if(contactKey!==touchStamp){
+    touchStamp=contactKey;
+    touchedInk.clearRect(0,0,w,w);touchedInk.drawImage(buffer,0,0);
+    if(k==='lapcat')affection.hand(touchedInk,owner.sheet('lapread'),owner.lapArm,x,y,n,base,w,owner.opacity);
+    else if(k==='rubleg'){
+     const u=(1096-x+n/2)*w/n;
+     touchedInk.save();touchedInk.globalCompositeOperation='source-atop';
+     const shadow=touchedInk.createLinearGradient(u-w*.057,0,u+w*.08,0);
+     shadow.addColorStop(0,'#492a1400');shadow.addColorStop(1,'#492a143a');
+     touchedInk.fillStyle=shadow;touchedInk.fillRect(0,0,w,w);touchedInk.restore()
+    }else owner.maskHand(touchedInk,x,y,n,base,w)
+   }
    ctx.drawImage(touched,x-n/2,y-base*n,n,n)
   }else ctx.drawImage(buffer,x-n/2,y-base*n,n,n);
   if(shelter){
@@ -1579,7 +1623,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   // action canvas. Only the moving foreground needs the UHD backing store.
   const paintPhoto=hd&&!lightCycle&&!breeze?.visible;
   const cycle=pref.motion&&trayInView()&&(scooping||care?.get().flies)?Math.floor(lifeClock/50):0;
-  const key=[owner?.hand,owner?.lapArm,owner?.opacity,owner?.response,shelter?.key,shelter?.shade,left,top,l.bw,l.bh,cw,ch,paintPhoto,sky.key,cycle,visit?.inside,meal?.level?.toFixed(2),meal?.opacity?.toFixed(2),cat.frame,cat.idx,cat.x,cat.y,cat.side,cat.lift,c.light,c.shadow,c.scale,carry,frameId,toy?.x,toy?.y,toy?.z,toy?.angle,toy?.key].join(',');
+  const key=[owner?.hand,owner?.lapArm,owner?.opacity,owner?.response,shelter?.key,shelter?.shade,left,top,l.bw,l.bh,cw,ch,paintPhoto,sky.key,cycle,visit?.inside,meal?.level?.toFixed(2),meal?.opacity?.toFixed(2),cat.frame,cat.idx,cat.next,cat.x,cat.y,cat.side,cat.lift,c.light,c.shadow,c.scale,carry,frameId,toy?.x,toy?.y,toy?.z,toy?.angle,toy?.key].join(',');
   if(!redraw&&previous===key)return;
   previous=key;
   if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
@@ -1743,13 +1787,16 @@ window.MumuRoom.art=(()=>{
  let pending;
  async function prepare(){
  const art={};
- await Promise.all(['stalk','vault','walk','come','pivot','turn','gaze','away','bat','sniff','jump','run','listen','diagonal','sitAngle','watch','over','sweep','tray','meal','squat','tin','empty','scoop','oak','yarn','mouse','ball','duck','fish','melon','shrimp','star','berry','bread'].map(k=>new Promise((ok,no)=>{
-  const img=art[k]=new Image();img.onload=ok;img.onerror=()=>no(Error('mumu/'+k));img.src='mumu/'+k+'.webp'
+ await Promise.all(['jumpMid','vaultMid','stalk','vault','walk','come','pivot','turn','gaze','away','bat','sniff','jump','run','listen','diagonal','sitAngle','watch','over','sweep','tray','meal','squat','tin','empty','scoop','oak','yarn','mouse','ball','duck','fish','melon','shrimp','star','berry','bread'].map(k=>new Promise((ok,no)=>{
+  const path=({jumpMid:'jumpMid',vaultMid:'vaultMid',walk:'trot22',run:'sprint22'})[k]||'mumu/'+k;
+  const img=art[k]=new Image();img.onload=ok;
+  img.onerror=()=>{if(k.endsWith('Mid')){delete art[k];ok()}else no(Error(path))};
+  img.src=path+'.webp'
  })));
  // Decode the most common movement sheets before their first draw.
  // Serial batches avoid a burst of parallel large image decodes on mobile.
- for(const key of ['sniff','jump','stalk','vault','turn','run','pivot','away','walk','over','sitAngle','watch','sweep','diagonal','listen','meal','squat']){
-  if(art[key].decode)try{await art[key].decode()}catch{}
+ for(const key of ['sniff','jump','jumpMid','stalk','vault','vaultMid','turn','run','pivot','away','walk','over','sitAngle','watch','sweep','diagonal','listen','meal','squat']){
+  if(art[key]?.decode)try{await art[key].decode()}catch{}
  }
  return art
  }

@@ -100,11 +100,17 @@ window.MumuMedia=(()=>{
   })();
   try{return await busy}finally{busy=null}
  }
- function paint(ctx,index){
+ function paint(ctx,index,next){
   const [page,x,y,w,h,l,t]=frames[index];
   if(!pages[page])return false;
   if(ctx.canvas.width!==width||ctx.canvas.height!==width)ctx.canvas.width=ctx.canvas.height=width;
-  ctx.clearRect(0,0,width,width);ctx.drawImage(pages[page],x,y,w,h,l,t,w,h);
+  ctx.clearRect(0,0,width,width);
+  const cut=window.MumuDetail?.transition('film',index,next);
+  if(cut)window.MumuDetail.compose(ctx,width,cut,(i,dx,dy)=>{
+   const [p,sx,sy,sw,sh,left,top]=frames[i];
+   ctx.drawImage(pages[p],sx,sy,sw,sh,left+dx,top+dy,sw,sh)
+  });
+  else ctx.drawImage(pages[page],x,y,w,h,l,t,w,h);
   return true
  }
  window.addEventListener('pagehide',e=>{

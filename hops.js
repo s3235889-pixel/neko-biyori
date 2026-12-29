@@ -17,7 +17,13 @@
   pounce:[[0,5],[.13,6],[.29,7],[.45,8],[.64,9],[.82,10]],
   skip:  [[0,5],[.14,6],[.32,7],[.49,8],[.64,9],[.82,10]]
  };
- const frameAt=(list,k)=>list[Math.min(list.length-1,Math.floor(k*list.length))];
+ // Half indices are the additional push-off, reach and recovery photos.
+ // Always cut to the original contact exposure on the exact landing tick.
+ function frameAt(list,k,exit){
+  const cursor=k*list.length,i=Math.min(list.length-1,Math.floor(cursor));
+  const code=list[i],next=list[i+1]??exit;
+  return cursor-i>=.5&&Math.abs(next-code)<=2?(code+next)/2:code
+ }
  function create({origin='',place='',x0,x,y0,y1,f0=y0,f1=y1,style=''}){
   const dx=x-x0,span=Math.abs(dx),dy=y1-y0,up=origin!==place&&dy< -32,down=origin!==place&&dy>32;
   const long=style==='long'||span>213,soft=style==='soft',hunt=style==='pounce';
@@ -45,12 +51,14 @@
    const s=clamp(t)*seconds-before,p=clamp(s/air),landed=s>=air;
    let code,X;
    if(s<0){
-    code=frameAt(start,clamp(1+s/before));
+    code=frameAt(start,clamp(1+s/before),poses[0][1]);
     X=x0+vx*pushTime*.5*clamp(1+s/pushTime)**2
    }else if(!landed){
     let i=0;
     while(i+1<poses.length&&poses[i+1][0]<=p)i++;
-    code=poses[i][1];X=x0+vx*(pushTime*.5+s)
+    const next=poses[i+1]?.[0]??1;
+    code=poses[i][1]+(p>=(poses[i][0]+next)*.5 ? .5 : 0);
+    X=x0+vx*(pushTime*.5+s)
    }else{
     // Frame 11 marks the first front paw contact on both jumping strips.
     code=frameAt(end,clamp((s-air)/after));

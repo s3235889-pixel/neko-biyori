@@ -102,6 +102,9 @@ window.MumuOwner=(()=>{
    let j=0;
    while(j+1<petFrames.length&&petFrames[j+1][0]<=seconds)j++;
    beat=petFrames[j];frame=beat[1];
+   const next=petFrames[j+1];
+   if(next&&Math.abs(next[2]-beat[2])===1&&(beat[2]<0)===(next[2]<0)
+      &&seconds>=(beat[0]+next[0])/2)beat=[beat[0],frame,(beat[2]+next[2])/2];
    return beat[2]
   }
   function enter(k){
