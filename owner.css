@@ -1,5 +1,10 @@
 #homeOwner{position:absolute;left:0;top:0;pointer-events:none;transform-origin:0 0;z-index:0;max-width:none;max-height:none}
 #homeOwner[hidden],.withOwner .tag{display:none!important}
+.real .actor.withOwner .zzz,#ownerRow #snuggleButtons[hidden]{display:none}
+#ownerRow .presence{display:flex;gap:12px;align-items:center;min-height:44px;font-size:.9rem;color:var(--green)}
+#ownerPresence{min-width:0;flex:1;height:38px;accent-color:var(--green);margin:0;touch-action:pan-y}
+#ownerLevel{width:42px;text-align:right;font-variant-numeric:tabular-nums}
+#ownerRow .ownerButtons button{font-size:.94rem;white-space:nowrap;padding:0 5px}
 .real #lightPanel{max-height:calc(100dvh - 107px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
 #ownerRow{border-top:1px solid #d8d9ca;padding:9px 0 6px}
 #ownerRow>div{display:flex;align-items:center;justify-content:space-between;gap:8px}

@@ -452,7 +452,7 @@ const book=window.MumuBook.create({prefs,notice,name:()=>state.names[0],perform(
  }
  if(k==='pet'||k==='feed'){interact(k);return}
  const p=pets[0];if(p.drag||p.lift)return;
- if(k==='sleep'&&p.el.classList.contains('sleep')&&p.el.dataset.pose==='sleep'&&(!prefs.motion||p.el.dataset.clip==='m05'))book.record('sleep',P.photo);
+ if(k==='sleep'&&p.el.classList.contains('sleep')&&p.el.dataset.pose==='sleep'&&(!prefs.motion||['m05','lapcat'].includes(p.el.dataset.clip)))book.record('sleep',P.photo);
  else{pose(p,k==='cross'?'toTable':k);save()}
 }});
 P.init({book,moment:book.record,foley:roomAudio.foley,

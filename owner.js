@@ -4,7 +4,8 @@
 window.MumuOwner=(()=>{
  const sheets={
   reading:[4,256,512],rise:[6,320,520],steps:[6,368,560],greet:[7,368,360],
-  garden:[4,296,436],tea:[4,184,444],rest:[4,630,190],slowblink:[4,320,320]
+  garden:[4,296,436],tea:[4,184,444],rest:[4,630,190],slowblink:[4,320,320],
+  lapread:[4,240,368],lapcat:[4,320,320],rubleg:[4,320,320]
  };
  const feet=[[1118,375],[1118,375],[1118,375],[1123,375],[1118,375],[1118,375],
   [1118,375],[1118,375],[1119,375],[1124,377],[1131,382],[1138,390],
@@ -59,10 +60,11 @@ window.MumuOwner=(()=>{
  const images={},available=k=>images[k].naturalWidth>0&&images[k].complete;
  for(const key of Object.keys(sheets)){
   const image=images[key]=new Image();image.decoding='async';image.fetchPriority='low';
-  image.src=key+'.webp?v=20';
-  image.onerror=()=>{if(!image.dataset.retry){image.dataset.retry='1';image.src=key+'.webp?v=20-retry'}}
+  const url=key+'.webp?v='+(['lapread','lapcat','rubleg'].includes(key)?21:20);
+  image.onerror=()=>{if(!image.dataset.retry){image.dataset.retry='1';image.src=url+'-retry'}};
+  image.src=url;
  }
- function create({pref,view,find,invite,notice}){
+ function create({pref,view,find,invite,notice,save}){
   const el=id=>document.getElementById(id);
   const canvas=document.createElement('canvas'),W=680,H=464,dpr=1.25;
   canvas.id='homeOwner';canvas.setAttribute('aria-hidden','true');
@@ -70,6 +72,26 @@ window.MumuOwner=(()=>{
   const ctx=canvas.getContext('2d');
   view.appendChild(canvas);
   const action=el('ownerAction'),status=el('ownerStatus');
+  const slider=el('ownerPresence'),level=el('ownerLevel'),options=el('snuggleButtons');
+  let opacity=.52;
+  function setLevel(value){
+   opacity=Math.min(1,Math.max(.2,value/100));
+   slider.value=Math.round(opacity*100);
+   level.textContent=slider.value+'%';canvas.style.opacity=opacity
+  }
+  setLevel(Number.isFinite(pref.presence)?pref.presence:52);
+  slider.oninput=()=>setLevel(+slider.value);
+  slider.onchange=()=>{pref.presence=+slider.value;save()};
+  const availableVisit=()=>['reading','lapread','lapcat','rubleg','steps','rise'].every(available);
+  let cuddle='',caption='';
+  function offer(kind){
+   if(meet)return find();
+   if(!pref.motion)return notice('請先在設定開啟「播放動畫」。');
+   if(!availableVisit())return notice('正在載入撒嬌動作，請稍候。');
+   invite(kind)
+  }
+  el('rubOwner').onclick=()=>offer('rubOwner');
+  el('lapOwner').onclick=()=>offer('lapOwner');
   let period='',pose='',x=1150,frame=0,flip=false,age=0,elapsed=0,due=0,eventAt=0,turnLength=0;
   let meet=false,nextVisit=0,destination='',fromX=0,toX=0,fromPose=0,toPose=0;
   let origin=0,previous='',transform='',seen=false,seenFor=0,hasTurned=false,trip=0;
@@ -85,7 +107,8 @@ window.MumuOwner=(()=>{
   function enter(k){
    beat=null;releasing=-1;pose=k;age=0;frame=0;flip=false;due=Infinity;
    if(k==='rest'){x=3045;eventAt=random(24,52);turnLength=random(7,12);seenFor=0;hasTurned=false}
-   if(k==='reading'){x=1150;eventAt=random(4,9);due=random(48,83)}
+   if(k==='reading'){x=1150;eventAt=random(4,9);due=cuddle?Infinity:random(48,83)}
+   if(k==='lapread')x=1150;
    if(k==='garden'){x=624;eventAt=1;due=random(23,35)}
    if(k==='tea'){x=period==='evening'?3572:433;flip=period==='day';eventAt=1.5;if(flip)due=random(27,48)}
    if(k==='greet')x=1090;
@@ -107,12 +130,23 @@ window.MumuOwner=(()=>{
    }else if(pose==='tea'||pose==='garden')backToSofa();
    else if(destination==='plant')walk(624,'garden');
    else if(destination==='window')walk(433,'tea');
-   else if(destination==='sofa')stand(STANDING,meet?KNEELING:0,meet?'greet':'reading');
+   else if(destination==='sofa')stand(STANDING,meet&&!cuddle?KNEELING:0,meet&&!cuddle?'greet':'reading');
    else enter(destination)
   }
-  function begin(){
+  function begin(kind){
+   if(kind){
+    if(period!=='day'||meet||!pref.motion||!availableVisit())return false;
+    meet=true;cuddle=kind;caption='等貓咪靠近';
+    if(pose==='reading')due=Infinity;
+    else if(pose==='rise')stand(frame,0,'reading');
+    else if(pose==='greet')stand(KNEELING,0,'reading');
+    else if(x<1135)walk(1150,'sofa');
+    else enter('reading');
+    return true
+   }
    if(period!=='day'||meet||!pref.motion||!canGreet())return false;
    meet=true;
+   if(pose==='lapread')enter('reading');
    if(pose==='greet')return true; // Finish lifting before a new invitation.
    if(pose==='reading')stand(0,KNEELING,'greet');
    else if(pose==='rise')stand(frame,KNEELING,'greet');
@@ -122,6 +156,12 @@ window.MumuOwner=(()=>{
   function finish(){
    if(!meet)return;
    meet=false;nextVisit=elapsed+random(90,155);
+   if(cuddle){
+    cuddle='';caption='';
+    if(pose==='lapread')enter('reading');
+    if(pose==='reading')due=age+random(22,53);
+    return
+   }
    if(pose==='greet'&&pref.motion&&frame>=.5){
     beat=null;age=0;releasing=release.indexOf(Math.round(frame));
     due=(release.length-releasing)*releaseStep
@@ -132,12 +172,12 @@ window.MumuOwner=(()=>{
   function update(dt,ms){
    const mode=hourMode(pref,ms);
    if(mode!==period){
-    period=mode;meet=false;nextVisit=elapsed+random(7,11);
+    period=mode;meet=false;cuddle='';caption='';nextVisit=elapsed+random(7,11);
     enter(mode==='sleep'?'rest':mode==='day'?'reading':'tea')
    }
    if(!pref.motion){
     if(meet)finish();
-    if(pose==='steps'||pose==='rise'||pose==='greet')enter('reading');
+    if(pose==='steps'||pose==='rise'||pose==='greet'||pose==='lapread')enter('reading');
     frame=0
    }else{
     age+=dt;elapsed+=dt;
@@ -158,6 +198,12 @@ window.MumuOwner=(()=>{
      // Keep the hand at beckoning height until the cat has sat down.
      if(releasing>=0)frame=release[Math.min(release.length-1,releasing+Math.floor(age/releaseStep))];
      else if(!beat)frame=timeline([[0,0],[.44,5],[.63,6],[.83,5]],age)
+    }else if(pose==='lapread'){
+     // Keep holding the book aside until all four paws have left the lap.
+     if(!meet){
+      frame=Math.max(0,fromPose-Math.round(age/.105));
+      if(!frame){enter('reading');due=random(22,53)}
+     }
     }else if(pose==='rest'){
      if(seen&&!hasTurned&&(seenFor+=dt)>6&&age<eventAt){eventAt=age;hasTurned=true}
      const t=age-eventAt;
@@ -178,7 +224,9 @@ window.MumuOwner=(()=>{
      }
     }
    }
-   const text=meet?'正在陪貓玩':labels[pose];
+   const text=caption||(meet?'正在陪貓玩':pose==='lapread'?'翻開書本':labels[pose]);
+   const hide=period!=='day'||meet;
+   if(options.hidden!==hide)options.hidden=hide;
    if(status.textContent!==text)status.textContent=text;
    const label=period==='sleep'?'看翻身':period==='evening'?'看喝茶':meet?'回到陪玩':'陪貓玩';
    if(action.textContent!==label)action.textContent=label
@@ -186,7 +234,7 @@ window.MumuOwner=(()=>{
   function show(animate){
    if(animate&&!pref.motion)return notice('請先在設定開啟「播放動畫」。');
    if(animate&&period==='day'){
-    if(!canGreet())return notice('正在載入互動畫面，請稍候。');
+    if(!meet&&!canGreet())return notice('正在載入互動畫面，請稍候。');
     if(meet)find();else invite();
     return
    }
@@ -218,6 +266,7 @@ window.MumuOwner=(()=>{
     case 'steps':i%=24;height=h*.71;left=x-184*.71;top=405-554*.71;break;
     case 'rise':left=993;top=0;height=455;break;
     case 'reading':left=1065;top=29;height=360;break;
+    case 'lapread':left=1019;top=24;height=368;break;
     case 'greet':left=1154-260/1.4;top=422-344/1.4;height=h/1.4;break;
     case 'rest':left=2702;top=104;height=535*h/w;break;
     case 'garden':left=542;top=6;height=375;break;
@@ -242,8 +291,8 @@ window.MumuOwner=(()=>{
    }else if(k==='steps'){
     const foot=x+(flip?-1:1)*footX[Math.round(f)]*.71;
     shade(foot,405,37,6,.51);shade(x,404,107,13,.18)
-   }else if(k==='reading'||k==='rise'){
-    if(f<6||k==='reading')shade(1171,275,71,13,.46);
+   }else if(k==='reading'||k==='rise'||k==='lapread'){
+    if(f<6||k!=='rise')shade(1171,275,71,13,.46);
     const [cx,cy]=k==='rise'?feet[Math.round(f)]:[1118,375];
     shade(cx,cy,53,7,.46);shade(cx,cy,84,13,.15)
    }else if(k==='garden'){
@@ -273,8 +322,7 @@ window.MumuOwner=(()=>{
     paint(pose,f)
    }
   }
-  // Punch out just the part of the cat covered by the hand. The original
-  // palm stays in the daylight layer, with identical tint at every hour.
+  // Only the fingers pass in front of the fur; keep the coat fully opaque.
   const palmShade=document.createElement('canvas');
   palmShade.width=160;palmShade.height=136;
   const tint=palmShade.getContext('2d');
@@ -293,22 +341,42 @@ window.MumuOwner=(()=>{
     for(const [a,b] of [[.3,1.3],[1,2.3],[1.3,3.2]])c.drawImage(palmShade,dx+a*w/n,dy+b*w/n,sw*w/n,sh*w/n);
     c.globalAlpha=1
    }
-   c.globalCompositeOperation='destination-out';
+   c.globalCompositeOperation='source-atop';c.globalAlpha=opacity;
    c.drawImage(canvas,(left-origin)*dpr,top*dpr,sw*dpr,sh*dpr,dx,dy,sw*w/n,sh*w/n);
    c.restore()
   }
   function snapshot(c,a,b,w,h){
-   if(seen)c.drawImage(canvas,(origin/3852-a)*420/w,-b*300/h,W*420/(3852*w),H*300/(724*h))
+   if(!seen)return;
+   c.save();c.globalAlpha=opacity;
+   c.drawImage(canvas,(origin/3852-a)*420/w,-b*300/h,W*420/(3852*w),H*300/(724*h));
+   c.restore()
   }
   update(0,Date.now());
   return {update,sync,touch,begin,finish,snapshot,stroke,maskHand,duration,
+   resumeBook(){
+    if(!cuddle||pose!=='lapread'){finish();return}
+    fromPose=Math.min(frame,16);age=0;meet=false;cuddle='';caption='';
+    nextVisit=elapsed+random(90,155)
+   },
+   lap(i,text){
+    if(!cuddle)return;
+    if(text)caption=text;
+    if(i==null)return;
+    if(pose!=='lapread')enter('lapread');
+    frame=i
+   },
+   get atSofa(){return pose==='reading'||pose==='lapread'},
+   get canCuddle(){return availableVisit()},
+   get lapArm(){return pose==='lapread'?frame:-1},
+   get opacity(){return opacity},
+   sheet:k=>images[k],
    get response(){return beat&&beat[2]>=0?beat[2]:-1},
    get hand(){return beat?beat[1]:-1},
    get blink(){return images.slowblink},
    get target(){return {x:pose==='rest'?3100:x,y:pose==='rest'?203:pose==='greet'?305:200}},
-   get asleep(){return period==='sleep'},get seated(){return pose==='reading'||pose==='rise'},
+   get asleep(){return period==='sleep'},get seated(){return pose==='reading'||pose==='rise'||pose==='lapread'},
    get meeting(){return meet},get kneeling(){return pose==='greet'&&releasing<0},
-   get ready(){return period==='day'&&!meet&&pose==='reading'&&elapsed>=nextVisit&&canGreet()}
+   get ready(){return period==='day'&&!meet&&pose==='reading'&&elapsed>=nextVisit&&(canGreet()||availableVisit())}
   }
  }
  return {create}

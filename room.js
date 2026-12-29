@@ -51,7 +51,17 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
  const cat={x:1086,y:478,floor:478,on:'',side:-1,stance:'angle',lift:0,frame:'listen',idx:4};
  let flight=null,time=0,first=true,cue=p.cue,act=null,pending=null,manual=null,queue=[],agenda=[],ready=2.7,auto=false;
  let toy=null,armed='',pointer=null,frameId=0,previous='',lastPaint=-100,shot=null,editingFrom=null;
- const size=()=>sizeAt(cat.floor),fx=(key,volume=1,event='impact',where=cat,hit=0)=>{
+ // The lap is a moving landing spot, never a saved room furnishing.
+ const affection=window.MumuSnuggle,lap={x:1134,y:245,floor:395};
+ let snuggle=null,visits=0;
+ const size=()=>{
+  const n=sizeAt(cat.floor);
+  if(!snuggle)return n;
+  const mix=flight?.dest==='lap'?flight.progress:flight?.origin==='lap'?1-flight.progress:cat.on==='lap'?1:0;
+  // Keep the cat sized to the seat, including unusually small/large saved scales.
+  return lerp(n,clip(sizeAt(lap.floor),119,123),smooth(mix))
+ };
+ const fx=(key,volume=1,event='impact',where=cat,hit=0)=>{
   const u=clip((where.x*sx()-l.left)/l.w);
   const pan=(2*u-1)*.52,near=clip(((where.floor||where.y)-390)/160);
   api.foley?.((key==='bed'||key==='sill')?'sofa':toyTypes[key]?.sound||key,volume*(key==='bed'?.78:1)*(.75+.25*near),{event,pan,hit})
@@ -280,7 +290,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
  }
  function leap(place,x,style='',landing){
   x=perchX(place,x);
-  const target=scene[place],d=Math.sign(x-cat.x)||cat.side;
+  const target=place==='lap'?lap:scene[place],d=Math.sign(x-cat.x)||cat.side;
   side(d);
   add(()=>{
    const x0=cat.x,f0=cat.floor,y0=cat.y,f1=target?.floor??landing??Math.max(466,floorAt(x)),y1=target?.y??f1;
@@ -296,12 +306,12 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
     sample(frame.sheet,frame.index);
     if(!landed&&frame.landed){
      landed=true;cat.on=place;
-     if(place)note(place);
+     if(place)note(place==='lap'?'sofa':place);
      if(origin&&place&&origin!==place)note('cross');
      if(style==='pounce')note('pounce');
-     fx(place||'floor',plan.volume,'land')
+     fx(place==='lap'?'sofa':place||'floor',plan.volume*(place==='lap'?.58:1),'land')
     }
-   },()=>{flight=null;Object.assign(cat,{on:place,x,y:y1,floor:f1,lift:0});sample('walk')})
+   },()=>{flight=null;Object.assign(cat,{on:place,x,y:y1,floor:f1,lift:0});sample(place==='lap'?'lapcat':'walk')})
   })
  }
  function down(towards,after,style=''){
@@ -415,15 +425,15 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
  const lightCycle=window.MumuDaylight?.create({bg:$('#bgPhoto'),canvas,actor:p.el,pref,save:api.preferences,
   showClock:()=>peekAt('clock',11000)});
  const sky=lightCycle||{key:0,night:0,dusk:0};
- const owner=window.MumuOwner?.create({pref,view:$('#view'),notice:api.notice,
+ const owner=window.MumuOwner?.create({pref,view:$('#view'),notice:api.notice,save:api.preferences,
   find:()=>{sky.open?.(false);if(owner.meeting)endPeek();else peekAt('owner',17000)},
-  invite:()=>{
+  invite:(kind='greetOwner')=>{
    sky.open?.(false);
    endPeek();
-   if(p.drag||meal||visit||armed||api.state().focusEnd||editing()||p.pose==='sleep'){
+   if(p.drag||p.lift||meal||visit||armed||api.state().focusEnd||editing()||p.pose==='sleep'){
     api.notice('沐沐正在忙，等牠有空再一起玩吧。');return
    }
-   api.pose(p,'greetOwner')
+   api.pose(p,kind)
   }
  });
  if(owner)$('#ownerRow').hidden=false;
@@ -739,12 +749,129 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   });
   return true
  }
+ // Let the existing navigation and jump director bring both actors together.
+ // Only after the cat reaches the reader do we reserve their paired poses.
+ function snuggleUp(kind){
+  if(!owner?.begin(kind))return false;
+  snuggle={kind,phase:'reach',sleeping:false,after:null};
+  p.pose='sit';api.refresh();
+  const rub=kind!=='lapOwner';
+  const near=()=>rub?1098-sizeAt(408)*.57:980;
+  down(near(),()=>{
+   const x=near();
+   // Approach the near shin from the left even when arriving from the bedroom.
+   if(cat.x>x+8)travel(x-67,431,cat.x-x>240?'run':'walk');
+   add(()=>{
+    travel(x,413);
+    add(()=>{
+     side(1);
+     add(function together(){
+      if(!owner.atSofa){wait(.1);add(together);return}
+      if(rub)rubShin();else closeBook()
+     })
+    })
+   })
+  });
+  return true
+ }
+ function rubShin(){
+  snuggle.phase='rub';let purred=false;
+  const start=cat.x,ground=cat.y;
+  owner.lap(null,'蹭蹭撒嬌');
+  timed('rubleg',5.05,t=>{
+   const s=t*5.05,i=affection.rub(s),near=smooth(clip(s/.54)),off=smooth(clip((s-4.34)/.67));
+   cat.floor=cat.y=lerp(ground,391,near*(1-off));
+   // Move only on the last planted step. The head and spine then do the work.
+   cat.x=lerp(start,1097-.306*size(),near)-off*size()*.055;
+   sample('rubleg',i);
+   if(i>=6&&!purred){purred=true;note('pet');api.clipSound?.('m15')}
+  },()=>{
+   if(snuggle.kind==='rubOwner'){finishSnuggle();angle(1);return}
+   closeBook()
+  })
+ }
+ function closeBook(){
+  snuggle.phase='book';
+  owner.lap(0,'闔上書本');
+  timed('book',1.88,t=>{
+   const i=Math.round(15*smooth(t));
+   owner.lap(i===13?12:i);
+   if(cat.frame==='rubleg')sample('rubleg',Math.round(19-3*smooth(t)))
+  },()=>{
+   owner.lap(16,'跳上膝蓋');
+   snuggle.phase='jump';
+   leap('lap',lap.x,'soft');
+   add(settleLap)
+  })
+ }
+ function settleLap(){
+  snuggle.phase='settle';owner.lap(16,'輕輕摸摸');
+  let purred=false;
+  timed('nest',11.8,t=>{
+   const [body,arm]=affection.settle(t*11.8);
+   sample('lapcat',body);owner.lap(arm);
+   if(t>.19&&!purred){purred=true;note('pet');api.clipSound?.('m15')}
+  },()=>{
+   snuggle.phase='nap';snuggle.sleeping=true;
+   owner.lap(20,'在腿上睡著了');
+   p.pose='sleep';api.refresh();note('sleep');
+   const length=rand(38,68);
+   timed('nap',length,t=>{
+    const [body,arm]=affection.nap(t*length);
+    sample('lapcat',body);owner.lap(arm)
+   },()=>leaveLap())
+  })
+ }
+ function wakeLap(){
+  if(!snuggle?.sleeping)return;
+  snuggle.sleeping=false;
+  if(p.pose==='sleep'&&p.cue?.name!=='sleep'){p.pose='sit';api.refresh()}
+ }
+ function leaveLap(after){
+  if(after)snuggle.after=after;
+  if(snuggle.phase==='leaving')return;
+  wakeLap();snuggle.phase='leaving';queue=[];pending=null;
+  const start=Math.min(15,cat.idx),palm=owner.lapArm;
+  owner.lap(null,'準備起身');
+  timed('wake',after?.72:1.83,t=>{
+   const body=Math.round(lerp(start,2,smooth(t)));
+   sample('lapcat',body);
+   // Clear the ears before the cat pushes up onto both front paws.
+   const hand=Math.round(lerp(palm,16,smooth(clip(t*2.65))));
+   owner.lap(t<.38?(hand===17?15:hand):body>6?15:16)
+  },()=>{
+   // The landing mat to the right of the reader is clear of the coffee table.
+   leap('',1230,'soft',473);
+   add(()=>{const then=snuggle.after;finishSnuggle(true);ready=time+3;then?.()})
+  })
+ }
+ function finishSnuggle(reopen=false){
+  if(!snuggle)return;
+  if(cat.frame==='rubleg'&&cat.y<floorAt(cat.x)){
+   cat.floor=cat.y=floorAt(cat.x);sample('walk')
+  }
+  wakeLap();snuggle=null;
+  if(reopen&&owner.meeting)owner.resumeBook();
+  else owner.finish()
+ }
+ function resetSnuggle(){
+  if(!snuggle)return;
+  if(flight){act?.end?.();flight=null}
+  if(cat.on==='lap'){
+   Object.assign(cat,{x:996,on:'sofa',floor:scene.sofa.floor,y:scene.sofa.y,lift:0});
+   sample('walk')
+  }else if(cat.frame==='rubleg'){cat.floor=cat.y=411;sample('walk')}
+  finishSnuggle();act=null;pending=null;queue=[];auto=false
+ }
  function plan(){
   trackingToy=false;
   const kind=care?.due();
   if(kind){visitTray(kind);return}
   if(owner?.ready&&!bedroom()&&!guiding&&!meal&&!visit&&!p.drag&&
-     (v.mode!=='fixed'||inShot(1055))&&(!toy||toy.done)&&greeting())return;
+     (v.mode!=='fixed'||inShot(1097))&&(!toy||toy.done)){
+   const kind=visits===0?'both':pick(['rubOwner','lapOwner','both','greetOwner']);
+   if((kind!=='greetOwner'&&owner.canCuddle&&snuggleUp(kind))||greeting()){visits++;return}
+  }
   if(cat.on){
    if((cat.on==='sofa'||cat.on==='table')&&time>=nextCross&&v.mode!=='fixed'&&Math.random()<.38){
     nextCross=time+58;perch(cat.on==='sofa'?'table':'sofa');return
@@ -786,6 +913,13 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
  }
  let firstTrip=true;
  function command(name,way){
+  if(snuggle){
+   if(!pref.motion||!owner.meeting)resetSnuggle();
+   else if(snuggle.phase==='leaving'){snuggle.after=()=>command(name,way);return}
+   else if(act?.name==='jump'||act?.join){pending=()=>command(name,way);return}
+   else if(cat.on==='lap'){leaveLap(()=>command(name,way));return}
+   else finishSnuggle(owner.lapArm>=0)
+  }
   if(name!=='greetOwner'&&owner?.meeting)owner.finish();
   if(peekMix||peekUntil)endPeek();
   if(shelter){
@@ -857,7 +991,8 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
    }
    return
   }
-  if(name==='greetOwner'){if(!greeting()){p.pose='sit';angle(cat.side,true)}}
+  if(name==='rubOwner'||name==='lapOwner'){if(!snuggleUp(name)){p.pose='sit';angle(cat.side,true)}}
+  else if(name==='greetOwner'){if(!greeting()){p.pose='sit';angle(cat.side,true)}}
   else if(dens[name])hideIn(name);
   else if(name==='comeOut')look(2.5);
   else if(name==='bound'){if(cat.on)down(null,()=>sniff());else perch(nearest())}
@@ -898,6 +1033,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
     return
    }
   }
+  if(snuggle&&auto&&(!pref.roam||api.state().focusEnd)){auto=false;command('sit')}
   if(auto&&(!pref.roam||api.state().focusEnd)&&!pending&&!act?.join&&act?.name!=='jump'){owner?.finish();queue=[];act=null;auto=false;guiding='';trackingToy=false;if(!idleRate[cat.frame])angle(cat.side,false,.45)}
   if(act){
    const a=act,u=clip((time-a.start)/a.seconds);a.step(u);
@@ -1085,8 +1221,10 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   if(!editing()&&!v.pinch&&follow){
    let goal=near?cx-w*.5:clip(left,cx-w*.5-dist,cx-w*.5+dist);
    if(guiding||shelter||cat.on&&!flight||visit||meal)goal=cx-w*.5;
-   const together=owner?.meeting&&!flight&&Math.abs(cat.x-985)<150;
+   const together=owner?.meeting&&!snuggle&&!flight&&Math.abs(cat.x-985)<150;
    if(together)goal=cx-w*.5+Math.min(w*.245,87*scale);
+   if(snuggle&&Math.abs(cat.x-lap.x)<220)
+    goal=cx-w*.5+clip((lap.x-cat.x)*scale*.57,-w*.19,w*.19);
    if(owner?.seated&&!owner.meeting&&v.mode==='follow'&&w<h*.66&&!flight&&!meal&&!shelter&&Math.abs(cat.x-1150)<155)
     goal=(cat.x+1150)*.5*scale-w*.5;
    if(meal)goal+=cat.side*Math.min(n*.036,Math.max(0,w/2-n*.47));
@@ -1109,7 +1247,8 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
       Math.abs(sky.clockSpot.x*scale-left-w*.5)<w*.53&&!meal&&!visit&&!flight&&!cat.on&&cat.stance!=='front'){
     target=Math.max(cy-bottom+24,Math.min(target,vertical*43))
    }
-   if(owner?.meeting&&!flight&&Math.abs(cat.x-985)<170)target=Math.max(cy-bottom+20,vertical*155-top);
+   if(snuggle&&Math.abs(cat.x-lap.x)<220)target=Math.max(cy-bottom+14,0);
+   else if(owner?.meeting&&!flight&&Math.abs(cat.x-985)<170)target=Math.max(cy-bottom+20,vertical*155-top);
    if(!owner?.meeting&&owner?.seated&&v.mode==='follow'&&Math.abs(cat.x-1150)<155&&!flight&&!meal&&!shelter)
     target=Math.max(cy-bottom+9,0);
    if(first)up=target;
@@ -1229,8 +1368,9 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   if(strip&&lastLink!==key){media.paint(linkCtx,key);lastLink=key}
   const blink=k==='watch'&&owner?.response>=0;
   if(blink)idx=owner.response;
-  const src=blink?owner.blink:strip?linkCtx.canvas:movie?(poster?frames.get(home()[poses[-idx-1]]):p.ctx.canvas):art[k];
-  const tile=src.width/(single?1:4),flip=!blink&&!single&&d>0;
+  const paired=k==='lapcat'||k==='rubleg';
+  const src=paired?owner.sheet(k):blink?owner.blink:strip?linkCtx.canvas:movie?(poster?frames.get(home()[poses[-idx-1]]):p.ctx.canvas):art[k];
+  const tile=src.width/(single?1:4),flip=!paired&&!blink&&!single&&d>0;
   const n=size()*(large?16/13:1),base=large?.8333:single?.88:.885;
   const [top,end,...feet]=window.pawContact[k]?.[blink?3:idx]||[manual?.visible??(record?record[6]/media.width:.14),.88];
   const ground=y+lift,footLift=Math.max(0,(base-end)*n);
@@ -1248,6 +1388,11 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   // shadows. Neither shadow can drift across the vertical front of a sofa.
   function receiver(on,ground,weight){
    if(weight<.001)return;
+   if(on==='lap'){
+    ctx.save();ctx.globalAlpha=weight*owner.opacity;
+    ellipse(lap.x,lap.y-1,53,6,.52*amt);ellipse(lap.x-5,lap.y+2,60,11,.31*amt);
+    ctx.restore();return
+   }
    const air=Math.max(0,ground-y)+footLift,h=clip(air/size()),touch=clip(1-air/(.077*n));
    ctx.save();ctx.globalAlpha=weight;
    if(on){
@@ -1282,17 +1427,24 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
    if(flight){
     const {origin,dest,progress}=flight;
     const mix=smooth(clip((progress-.22)/.56));
-    const surface=k=>scene[k]?.y??Math.max(cat.floor,floorAt(x));
+    const surface=k=>k==='lap'?lap.y:scene[k]?.y??Math.max(cat.floor,floorAt(x));
     if(origin===dest)receiver(origin,surface(origin),1);
     else{receiver(origin,surface(origin),1-mix);receiver(dest,surface(dest),mix)}
    }else receiver(on,ground,1)
   }
-  if(owner?.hand>=10){
+  if(owner?.hand>=10||k==='lapcat'||k==='rubleg'){
    // Leave the pickup texture intact if the player drags Mumu mid-stroke.
    const w=buffer.width;
    if(touched.width!==w)touched.width=touched.height=w;
    touchedInk.clearRect(0,0,w,w);touchedInk.drawImage(buffer,0,0);
-   owner.maskHand(touchedInk,x,y,n,base,w);
+   if(k==='lapcat')affection.hand(touchedInk,owner.sheet('lapread'),owner.lapArm,x,y,n,base,w,owner.opacity);
+   else if(k==='rubleg'){
+    const u=(1096-x+n/2)*w/n;
+    touchedInk.save();touchedInk.globalCompositeOperation='source-atop';
+    const shadow=touchedInk.createLinearGradient(u-w*.057,0,u+w*.08,0);
+    shadow.addColorStop(0,'#492a1400');shadow.addColorStop(1,'#492a143a');
+    touchedInk.fillStyle=shadow;touchedInk.fillRect(0,0,w,w);touchedInk.restore()
+   }else owner.maskHand(touchedInk,x,y,n,base,w);
    ctx.drawImage(touched,x-n/2,y-base*n,n,n)
   }else ctx.drawImage(buffer,x-n/2,y-base*n,n,n);
   if(shelter){
@@ -1427,7 +1579,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   // action canvas. Only the moving foreground needs the UHD backing store.
   const paintPhoto=hd&&!lightCycle&&!breeze?.visible;
   const cycle=pref.motion&&trayInView()&&(scooping||care?.get().flies)?Math.floor(lifeClock/50):0;
-  const key=[owner?.hand,owner?.response,shelter?.key,shelter?.shade,left,top,l.bw,l.bh,cw,ch,paintPhoto,sky.key,cycle,visit?.inside,meal?.level?.toFixed(2),meal?.opacity?.toFixed(2),cat.frame,cat.idx,cat.x,cat.y,cat.side,cat.lift,c.light,c.shadow,c.scale,carry,frameId,toy?.x,toy?.y,toy?.z,toy?.angle,toy?.key].join(',');
+  const key=[owner?.hand,owner?.lapArm,owner?.opacity,owner?.response,shelter?.key,shelter?.shade,left,top,l.bw,l.bh,cw,ch,paintPhoto,sky.key,cycle,visit?.inside,meal?.level?.toFixed(2),meal?.opacity?.toFixed(2),cat.frame,cat.idx,cat.x,cat.y,cat.side,cat.lift,c.light,c.shadow,c.scale,carry,frameId,toy?.x,toy?.y,toy?.z,toy?.angle,toy?.key].join(',');
   if(!redraw&&previous===key)return;
   previous=key;
   if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
@@ -1469,7 +1621,16 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   if(!held)frameTray(delta);
   const inVisit=owner?.meeting;
   owner?.update(held||peekUntil&&focus!=='owner'?0:delta,lifeClock);
-  if(inVisit&&!owner.meeting&&cue===p.cue)api.pose(p,'sit');
+  if(inVisit&&!owner.meeting){
+   // A clock change can end a visit while a meal or another request
+   // waits for the jump down. Preserve the latest user request.
+   const resume=snuggle&&(snuggle.after||pending);
+   resetSnuggle();
+   if(cue===p.cue){
+    if(resume&&pref.motion)resume();
+    else api.pose(p,'sit')
+   }
+  }
   if(owner?.asleep&&cat.on==='bed'&&!flight)cat.x=perchX('bed',cat.x);
   tick(held?0:delta,now,held);
   if(p.drag&&!redraw)return;
@@ -1494,7 +1655,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   else if(meal)p.el.dataset.activity='meal';
   else if(p.el.dataset.activity)delete p.el.dataset.activity;
   const k=manual?.clip||cat.frame;
-  const pose=(!pref.motion?p.pose:manual?.name)||({meal:'eat',squat:'sit',watch:'sit',listen:'stand',gaze:'watch',over:'watch',come:'stand',poise:'stand'}[k]||'walk');
+  const pose=snuggle?.sleeping?'sleep':(!pref.motion?p.pose:manual?.name)||({lapcat:'loaf',meal:'eat',squat:'sit',watch:'sit',listen:'stand',gaze:'watch',over:'watch',come:'stand',poise:'stand'}[k]||'walk');
   const angle=cat.stance==='front'?'front':cat.stance==='back'?'back':
    (cat.side<0?'left':'right')+({angle:45,angledSit:45,rear:135,away:135}[cat.stance]||90);
   if(p.el.dataset.angle!==angle)p.el.dataset.angle=angle;
@@ -1502,7 +1663,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
   if(p.el.dataset.pose!==pose)p.el.dataset.pose=pose;
   const on=cat.on||'floor';
   if(p.el.dataset.surface!==on)p.el.dataset.surface=on;
-  p.el.classList.toggle('sleep',pose==='sleep'&&(!pref.motion||k==='m05'||manual?.poster===true));
+  p.el.classList.toggle('sleep',pose==='sleep'&&(!pref.motion||k==='m05'||k==='lapcat'||manual?.poster===true));
   draw(redraw);
   if(flight?.feature&&flight.progress>=.4&&flight.progress<.82&&!flight.checked){
    flight.checked=true;
@@ -1522,6 +1683,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
  }
  function capture(){return window.MumuBook?.photo({bg:frames.get(getRoom().bg),sky,canvas,l,p,owner})}
  function lift(){
+  resetSnuggle();
   owner?.finish();
   if(p.cue?.comfort)delete p.cue.comfort;
   guiding='';trackingToy=false;releaseView();endHabit();dropPending=false;
@@ -1545,6 +1707,7 @@ window.MumuRoom=async function({api,p,layer:L,lens:l,viewState:v,paintView,poses
  }
  function edit(on,save){
   if(on){
+   resetSnuggle();
    owner?.finish();
    if(p.cue?.comfort)delete p.cue.comfort;
    clearDen();guiding='';trackingToy=false;releaseView();endHabit();
